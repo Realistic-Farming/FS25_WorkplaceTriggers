@@ -21,6 +21,42 @@ WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- wage paid once per in-game day 
 --   inGameHours = (elapsedRealMs * timeScale) / (1000 * 60 * 60)
 -- where timeScale is e.g. 120 for the FS25 default 120x speed.
 
+-- Wage rules decided on #44 (sasha-rf, 2026-12-10): a new workplace pays 20 an hour, and the
+-- editor and the server limit the wage to 100 an hour. The issue asks for "100 an hour, or the
+-- same for each shift", so the one limit of 100 applies to the stored number for every pay
+-- schedule: a wage per hour (Hourly), a pay per shift (Flat), a rate per day (Daily).
+WorkplaceShiftTracker.DEFAULT_WAGE = 20
+WorkplaceShiftTracker.WAGE_MAX     = 100
+
+-- Returns a whole wage between 0 and the limit. nil, NaN and text give the default wage; a
+-- negative number gives 0; infinity gives the limit.
+function WorkplaceShiftTracker.clampWage(wage)
+    local n = tonumber(wage)
+    if n == nil or n ~= n then
+        return WorkplaceShiftTracker.DEFAULT_WAGE
+    end
+    if n < 0 then return 0 end
+    if n > WorkplaceShiftTracker.WAGE_MAX then return WorkplaceShiftTracker.WAGE_MAX end
+    return math.floor(n)
+end
+
+-- The server also holds the other two inputs of the pay to the values the editor offers:
+-- the pay schedule (hourly, flat, daily) and the fixed time multiplier (0 Auto, 1, 3, 5, 10).
+-- A multiplier of 100000 would otherwise make the wage limit worth nothing.
+function WorkplaceShiftTracker.clampPaySchedule(schedule)
+    if schedule == WorkplaceShiftTracker.PAY_FLAT or schedule == WorkplaceShiftTracker.PAY_DAILY then
+        return schedule
+    end
+    return WorkplaceShiftTracker.PAY_HOURLY
+end
+
+function WorkplaceShiftTracker.clampTimeMultiplier(multiplier)
+    if multiplier == 1 or multiplier == 3 or multiplier == 5 or multiplier == 10 then
+        return multiplier
+    end
+    return 0
+end
+
 local function wtLog(msg)
     print("[WorkplaceTriggers] ShiftTracker: " .. tostring(msg))
 end
@@ -84,13 +120,13 @@ function WorkplaceShiftTracker:startShiftForFarm(farmId, trigger)
     self._farmShifts[fid] = {
         triggerId      = trigger.id,
         workplaceName  = trigger.workplaceName  or "Workplace",
-        hourlyWage     = trigger.hourlyWage     or 500,
+        hourlyWage     = WorkplaceShiftTracker.clampWage(trigger.hourlyWage),
         paySchedule    = trigger.paySchedule    or WorkplaceShiftTracker.PAY_HOURLY,
         timeMultiplier = trigger.timeMultiplier or 0,
         shiftStartTime = self:getCurrentMissionTime(),
     }
     wtLog(string.format("startShiftForFarm: farm=%d trigger='%s' $%d/hr",
-        fid, trigger.workplaceName or "?", trigger.hourlyWage or 500))
+        fid, trigger.workplaceName or "?", self._farmShifts[fid].hourlyWage))
 end
 
 function WorkplaceShiftTracker:isShiftActiveForFarm(farmId)
@@ -232,8 +268,8 @@ function WorkplaceShiftTracker:startShift(trigger, silentStart)
 
     self.activeTriggerId     = trigger.id
     self.activeWorkplaceName = trigger.workplaceName or "Workplace"
-    self.activeHourlyWage    = trigger.hourlyWage or 500
     self.activePaySchedule   = trigger.paySchedule or WorkplaceShiftTracker.PAY_HOURLY
+    self.activeHourlyWage    = WorkplaceShiftTracker.clampWage(trigger.hourlyWage)
     self.activeTimeMultiplier = trigger.timeMultiplier or 0
     self.shiftStartTime      = self:getCurrentMissionTime()
     self.shiftElapsedMs      = 0
