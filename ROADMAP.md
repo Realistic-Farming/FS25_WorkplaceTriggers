@@ -61,3 +61,12 @@
 - [x] 45 offline rows in `WT-44-no_networksync_need_test.lua` (18 fail on development), and a battery of 15 wrong versions that the rows all catch.
 - [~] Not proved: in game, and a two-machine multiplayer run.
 - The wage rules decided on #44 (default 20 an hour, limit of 100 an hour, minimum shift and one flat pay a day, full day rate, game hours counted as they pass) follow in their own PRs.
+
+## 2026-12-10: default wage 20 an hour, limit of 100 an hour (#44)
+
+- [x] A new workplace pays 20 an hour (it was 500). The editor starts at 20.
+- [x] The editor and the server limit the wage to 100 (an hour for Hourly; the same number for a Flat or Daily rate, as the issue asks: "100 an hour, or the same for each shift"). The server applies the limit when a workplace is created, updated, loaded from a save, restored for a placeable, or when a shift starts.
+- [x] The server also holds the pay schedule to hourly, flat or daily, and a fixed time multiplier to 0 (Auto), 1, 3, 5 or 10, so a crafted request cannot get round the wage limit with a huge multiplier.
+- [x] Existing saves: a stored wage above the limit is cut to it when the save loads (a saved 500 an hour pays 100) and the next save writes the cut value; a wage at or under the limit is kept as it is; a save with no wage gets 20.
+- [~] Not proved: in game with a real save; a two-machine multiplayer run.
+- Open: the decision names the limit "100 an hour". For Flat and Daily the same 100 is used, the literal reading of the issue ("or the same for each shift"). If a higher per-shift or per-day limit is wanted (for example 100 an hour over 8 game hours, 800), it is one constant. The global Wage Multiplier (up to 5.0 in the settings code) still applies on top of the limit; the decision does not mention it.

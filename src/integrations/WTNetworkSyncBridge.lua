@@ -47,7 +47,7 @@ local function buildStateArray()
     for _, t in ipairs(triggers) do
         arr[#arr + 1] = tostring(t.id or "")
         arr[#arr + 1] = t.workplaceName or "Workplace"
-        arr[#arr + 1] = t.hourlyWage or 500
+        arr[#arr + 1] = t.hourlyWage or WorkplaceShiftTracker.DEFAULT_WAGE
         arr[#arr + 1] = t.triggerRadius or 4
         arr[#arr + 1] = t.posX or 0
         arr[#arr + 1] = t.posY or 0
@@ -113,7 +113,7 @@ local function applyStateArray(arr)
         local triggerData = {
             id              = tostring(arr[i] or ""),
             workplaceName   = arr[i + 1] or "Workplace",
-            hourlyWage      = arr[i + 2] or 500,
+            hourlyWage      = arr[i + 2] or WorkplaceShiftTracker.DEFAULT_WAGE,
             triggerRadius   = arr[i + 3] or 4,
             posX            = arr[i + 4] or 0,
             posY            = arr[i + 5] or 0,
@@ -320,7 +320,7 @@ onCreateTrigger = function(sys, userId, args)
     local triggerData = {
         id              = stableId,
         workplaceName   = args[3] or "Workplace",
-        hourlyWage      = args[4] or 500,
+        hourlyWage      = args[4] or WorkplaceShiftTracker.DEFAULT_WAGE,
         triggerRadius   = args[5] or 4,
         posX            = args[6] or 0,
         posY            = args[7] or 0,
@@ -356,10 +356,11 @@ onUpdateTrigger = function(sys, userId, args)
     end
 
     trigger.workplaceName   = args[3] or trigger.workplaceName
-    trigger.hourlyWage      = args[4] or trigger.hourlyWage
     trigger.triggerRadius   = args[5] or trigger.triggerRadius
-    trigger.paySchedule     = args[6] or trigger.paySchedule
-    trigger.timeMultiplier  = args[7] or trigger.timeMultiplier
+    trigger.paySchedule     = WorkplaceShiftTracker.clampPaySchedule(args[6] or trigger.paySchedule)
+    -- The server limit on the wage (#44), for the schedule the workplace has after this update.
+    trigger.hourlyWage      = WorkplaceShiftTracker.clampWage(args[4] or trigger.hourlyWage)
+    trigger.timeMultiplier  = WorkplaceShiftTracker.clampTimeMultiplier(args[7] or trigger.timeMultiplier)
     trigger.endShiftOnLeave = args[8] ~= false
 
     if sys.triggerManager then
@@ -474,7 +475,7 @@ function WTNetworkSyncBridge.sendCreateTrigger(data)
                 sys.triggerManager:registerTrigger({
                     id              = clientId,
                     workplaceName   = data.workplaceName or "Workplace",
-                    hourlyWage      = data.hourlyWage    or 500,
+                    hourlyWage      = data.hourlyWage    or WorkplaceShiftTracker.DEFAULT_WAGE,
                     triggerRadius   = data.triggerRadius or 4,
                     posX            = data.posX          or 0,
                     posY            = data.posY          or 0,
@@ -492,7 +493,7 @@ function WTNetworkSyncBridge.sendCreateTrigger(data)
     local sent = WTNetworkSyncBridge.requestAction({
         "create_trigger", clientId,
         data.workplaceName   or "Workplace",
-        data.hourlyWage      or 500,
+        data.hourlyWage      or WorkplaceShiftTracker.DEFAULT_WAGE,
         data.triggerRadius   or 4,
         data.posX            or 0,
         data.posY            or 0,

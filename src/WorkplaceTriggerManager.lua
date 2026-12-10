@@ -75,6 +75,18 @@ end
 function WorkplaceTriggerManager:registerTrigger(triggerData)
     if triggerData == nil then return end
 
+    -- The server limit on the wage (#44): every way a workplace arrives (create, load from the
+    -- save, the placeable, the state ledger, a client copy) passes here.
+    triggerData.paySchedule    = WorkplaceShiftTracker.clampPaySchedule(triggerData.paySchedule)
+    triggerData.timeMultiplier = WorkplaceShiftTracker.clampTimeMultiplier(triggerData.timeMultiplier)
+    local clamped = WorkplaceShiftTracker.clampWage(triggerData.hourlyWage)
+    if clamped ~= triggerData.hourlyWage then
+        wtLog(string.format("Wage of '%s' changed from %s to %d (limit %d)",
+            tostring(triggerData.workplaceName), tostring(triggerData.hourlyWage), clamped,
+            WorkplaceShiftTracker.WAGE_MAX))
+        triggerData.hourlyWage = clamped
+    end
+
     -- De-dup on id (F145): on a load-from-save BOTH the placeable's onLoad and
     -- the standalone-XML load can register the same trigger. The placeable's
     -- copy registers first and carries no purpose field, and getTriggerById

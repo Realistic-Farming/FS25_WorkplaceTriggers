@@ -65,3 +65,14 @@
 - [ ] A pure multiplayer client with no NetworkSync still has no transport (the old event class was removed). Not part of this item.
 - [ ] Follow-ups decided on #44: wage default and limit, flat and daily rules, game hours counted as they pass.
 - [ ] A pure client with no NetworkSync still gets no warning from the edit and delete dialogs (they ignore the result; only create checks it). Existing gap, not part of this item.
+
+## 2026-12-10: default wage 20 an hour, limit of 100 an hour (#44)
+
+- [x] `WorkplaceShiftTracker`: `DEFAULT_WAGE = 20`, `WAGE_MAX = 100`, `clampWage(wage)` (nil, text and NaN give 20; negative gives 0; whole numbers).
+- [x] The limit is applied in `registerTrigger` (create, load, placeable, ledger, client copy), `onUpdateTrigger`, `applyPendingRestore`, `setHourlyWage`, and when a shift starts (both the per-farm slot and the host slot).
+- [x] `clampPaySchedule` and `clampTimeMultiplier` (0, 1, 3, 5, 10) are applied in `registerTrigger` and `onUpdateTrigger`: found by review, a crafted multiplier of 100000 made the wage limit worth nothing.
+- [x] Editor: new workplaces start at 20; the plus button stops at the limit; a saved wage over the limit shows cut.
+- [x] Defaults of 500 replaced with 20 in the save file read, the placeable, the bridge, the ledger bridge and the WorkerCosts hand-over. English help text updated (the other languages keep the old text until translated).
+- [x] `tools/test/lua/WT-44-wage_limit_test.lua` and `tools/test/mutate_wt44_wage_limit.py` (22 mutants). The `WT-44-no_networksync_need_test.lua` rows now use a 100 an hour wage (500 is no longer allowed).
+- [ ] The other language files still describe the old range and default 500 in their help text.
+- [ ] The Wage Multiplier (0.1 to 5.0 in `WorkplaceSettings.lua`) can raise the pay above the limit; the decision does not say whether it should.
