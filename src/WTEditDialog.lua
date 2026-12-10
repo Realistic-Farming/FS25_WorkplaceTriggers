@@ -449,8 +449,8 @@ function WTEditDialog:onClickSave()
         -- BUILD 10:17 (Sam DESIGN 09:56): SAVE now has two honest outcomes instead of
         -- one optimistic close. sendCreateTrigger's result travels up from the actual
         -- registerTrigger on the synchronous listen-host path (an explicit false means
-        -- the server-side create refused or errored; false also means the bridge is
-        -- inactive and nothing was created at all). A hard fail keeps the form open
+        -- the server-side create refused or errored; false also means a pure client
+        -- with no way to send, so nothing was created at all). A hard fail keeps the form open
         -- with the player's input intact and raises the standard blinking warning;
         -- only a success closes the form and reopens the Manager list, which reads
         -- live from the triggerManager the create just wrote, so the new row is there

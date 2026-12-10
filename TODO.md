@@ -55,3 +55,13 @@
 - [x] `build.sh`: keeps the `.git` file out of the zip on both paths, and its Python fallback (taken when there is no `zip` command, as in Git Bash) names the zip `FS25_WorkplaceTriggers.zip` instead of after the folder, so `--deploy` copies the zip it just built rather than a missing or stale one.
 - [x] Built from a worktree (Python fallback; this machine's Git Bash has no `zip`) before and after this change: development wrote `bf-WorkplaceTriggers.zip`, named after the folder, with 45 entries, one of them the worktree `.git` file; this branch writes `FS25_WorkplaceTriggers.zip` with 44, exactly that file removed, every other entry byte-identical (CRC), nothing added. The `zip` command path gets the same `.git` exclusion but was not run here.
 - Build tooling only, no in-game check (TESTING row 576).
+
+## 2026-12-10: works without NetworkSync in single player and on a listen host (#44)
+
+- [x] `WTNetworkSyncBridge.requestAction` runs the handler on the server (single player and listen host) whether or not NetworkSync is active, and returns its result; only a pure client sends through NetworkSync. The server call is wrapped in pcall (an error returns false); `onAction` returns an explicit false when nothing ran (no system, bad args, unknown action, admin denial); `sendCreateTrigger` removes its optimistic client trigger again when the send fails.
+- [x] The "NetworkSync not detected" log line no longer says NetworkSync is required.
+- [x] `tools/test/lua/WT-44-no_networksync_need_test.lua` (45 rows) and `tools/test/mutate_wt44_no_networksync.py` (15 mutants).
+- [~] Owed: in game with no NetworkSync installed; a two-machine multiplayer run with NetworkSync.
+- [ ] A pure multiplayer client with no NetworkSync still has no transport (the old event class was removed). Not part of this item.
+- [ ] Follow-ups decided on #44: wage default and limit, flat and daily rules, game hours counted as they pass.
+- [ ] A pure client with no NetworkSync still gets no warning from the edit and delete dialogs (they ignore the result; only create checks it). Existing gap, not part of this item.
