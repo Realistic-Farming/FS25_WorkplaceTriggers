@@ -55,7 +55,7 @@
             <Text   profile="wtAdjBtnText" id="wageDecTxt" position="-100px -113px" text="-"/>
             <Button profile="wtAdjBtnHit"  id="wageDec"    position="-100px -112px" onClick="onClickWageDec"/>
 
-            <Text profile="wtValueText" id="wageText" position="0px -112px" text="$500/hr"/>
+            <Text profile="wtValueText" id="wageText" position="0px -112px" text="$20/hr"/>
 
             <Bitmap profile="wtAdjBtnBg"   id="wageIncBg"  position="100px -112px"/>
             <Text   profile="wtAdjBtnText" id="wageIncTxt" position="100px -113px" text="+"/>

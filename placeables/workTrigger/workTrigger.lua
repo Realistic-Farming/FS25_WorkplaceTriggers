@@ -46,7 +46,7 @@ function WorkTriggerPlaceable.onLoad(self, savegame)
 
     -- Defaults
     self.workplaceName  = "Workplace"
-    self.hourlyWage     = 500
+    self.hourlyWage     = 20   -- default wage (#44); the same number as WorkplaceShiftTracker.DEFAULT_WAGE
     self.triggerNodeId  = nil
     self.playerInside   = false
     self.triggerRadius  = 4.0  -- default trigger radius in meters
@@ -208,6 +208,7 @@ function WorkTriggerPlaceable:setWorkplaceName(name)
 end
 
 function WorkTriggerPlaceable:setHourlyWage(wage)
+    wage = WorkplaceShiftTracker.clampWage(wage)
     self.hourlyWage = wage
     if self._triggerData then
         self._triggerData.hourlyWage = wage

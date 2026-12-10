@@ -8,7 +8,7 @@
 -- career savegame:
 --   <workplaceTriggers>
 --     <triggers>
---       <trigger idx="0" id="wt_1" name="Post Office" hourlyWage="500"
+--       <trigger idx="0" id="wt_1" name="Post Office" hourlyWage="20"
 --                posX="100.0" posY="0.0" posZ="200.0"/>
 --       ...
 --     </triggers>
@@ -107,7 +107,7 @@ function WorkplaceSaveLoad:saveToXMLFile(missionInfo)
         local key = string.format("workplaceTriggers.triggers.trigger(%d)", i)
         xmlFile:setString(key .. "#id",           tostring(trigger.id or ""))
         xmlFile:setString(key .. "#name",         trigger.workplaceName or "Workplace")
-        xmlFile:setInt(   key .. "#hourlyWage",   trigger.hourlyWage or 500)
+        xmlFile:setInt(   key .. "#hourlyWage",   trigger.hourlyWage or WorkplaceShiftTracker.DEFAULT_WAGE)
         xmlFile:setFloat( key .. "#triggerRadius",trigger.triggerRadius or 4)
         xmlFile:setFloat( key .. "#posX",         trigger.posX or 0)
         xmlFile:setFloat( key .. "#posY",         trigger.posY or 0)
@@ -121,6 +121,19 @@ function WorkplaceSaveLoad:saveToXMLFile(missionInfo)
     end
 
     xmlFile:setInt("workplaceTriggers.triggers#count", count)
+
+    -- Flat pay already taken today (#44: once per workplace per game day), so a save and load
+    -- on the same game day does not open a second pay.
+    local tracker = self.system.shiftTracker
+    if tracker and tracker._flatPaidDay then
+        local n = 0
+        for k, day in pairs(tracker._flatPaidDay) do
+            local fkey = string.format("workplaceTriggers.flatPay.entry(%d)", n)
+            xmlFile:setString(fkey .. "#key", k)
+            xmlFile:setInt(   fkey .. "#day", day)
+            n = n + 1
+        end
+    end
 
     local hud = self.system.hud
     if hud then
@@ -168,7 +181,7 @@ function WorkplaceSaveLoad:loadFromXMLFile(missionInfo)
         if savedId == nil or savedId == "" then break end
 
         local savedName   = xmlFile:getString(key .. "#name",          "Workplace")
-        local savedWage   = xmlFile:getInt(   key .. "#hourlyWage",    500)
+        local savedWage   = xmlFile:getInt(   key .. "#hourlyWage",    WorkplaceShiftTracker.DEFAULT_WAGE)
         local savedRadius = xmlFile:getFloat( key .. "#triggerRadius", 4)
         local savedPosX   = xmlFile:getFloat( key .. "#posX",          0)
         local savedPosY   = xmlFile:getFloat( key .. "#posY",          0)
@@ -202,6 +215,18 @@ function WorkplaceSaveLoad:loadFromXMLFile(missionInfo)
     end
 
     wtLog(string.format("Loaded %d trigger configs", i))
+
+    local tracker = self.system.shiftTracker
+    if tracker and tracker._flatPaidDay then
+        local n = 0
+        while true do
+            local fkey = string.format("workplaceTriggers.flatPay.entry(%d)", n)
+            local k = xmlFile:getString(fkey .. "#key", nil)
+            if k == nil or k == "" then break end
+            tracker._flatPaidDay[k] = xmlFile:getInt(fkey .. "#day", 0)
+            n = n + 1
+        end
+    end
 
     local hudPosX      = xmlFile:getFloat("workplaceTriggers.hudLayout#posX",      nil)
     local hudPosY      = xmlFile:getFloat("workplaceTriggers.hudLayout#posY",      nil)
@@ -264,7 +289,7 @@ function WorkplaceSaveLoad:applyPendingRestore(trigger)
     local pending = self.pendingRestores[tostring(trigger.id)]
     if pending then
         trigger.workplaceName = pending.workplaceName
-        trigger.hourlyWage    = pending.hourlyWage
+        trigger.hourlyWage    = WorkplaceShiftTracker.clampWage(pending.hourlyWage)
         trigger.triggerRadius = pending.triggerRadius or trigger.triggerRadius
         trigger.paySchedule   = pending.paySchedule or "hourly"
         self.pendingRestores[tostring(trigger.id)] = nil
