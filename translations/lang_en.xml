@@ -42,7 +42,7 @@
         <text name="wt_sched_flat"     text="Flat Rate"/>
         <text name="wt_sched_daily"    text="Daily"/>
         <text name="wt_sched_hint_hourly" text="Earns wage x hours worked"/>
-        <text name="wt_sched_hint_flat"   text="Fixed payout at end of shift"/>
+        <text name="wt_sched_hint_flat"   text="Fixed payout after 4 game hours, once a day"/>
         <text name="wt_sched_hint_daily"  text="Earns wage x in-game days worked"/>
         <text name="wt_time_hint_x1"   text="Wage per real hour (ignores game speed)"/>
         <text name="wt_time_hint_x3"   text="Wage at 3x real-time rate"/>
@@ -128,7 +128,7 @@
         <text name="helpLine_wt_su_p2_name_title"      text="Naming Your Workplace"/>
         <text name="helpLine_wt_su_p2_name_text"       text="After placing the trigger, open the Workplace Manager with Open Workplace Manager and select your new trigger from the list. Press Edit. Type any name you like into the name field - Post Office, Feed Mill, Lumber Yard, Town Hall, whatever fits your story. This name appears on the map icon, in the shift HUD panel while you are working, in the clock-in and clock-out prompts, and in your notification messages."/>
         <text name="helpLine_wt_su_p2_wage_title"      text="Setting the Hourly Wage"/>
-        <text name="helpLine_wt_su_p2_wage_text"       text="Use the plus and minus buttons in the Edit dialog to set an hourly wage between 0 and 99,999 per in-game hour. The default is 500. Use the step selector to change whether each button press adjusts by 10, 100, or 1,000 at a time. A global Wage Multiplier setting (0.5x to 2.0x) is available in the game settings menu and applies on top of every trigger's wage, so you can tune the overall income level without editing each trigger individually."/>
+        <text name="helpLine_wt_su_p2_wage_text"       text="Use the plus and minus buttons in the Edit dialog to set an hourly wage between 0 and 100 per in-game hour (the same limit of 100 applies to a flat or daily rate). The default is 20. Use the step selector to change whether each button press adjusts by 1, 10, or 100 at a time. A global Wage Multiplier setting (0.5x to 2.0x) is available in the game settings menu and applies on top of every trigger's wage, so you can tune the overall income level without editing each trigger individually."/>
         <text name="helpLine_wt_su_p2_radius_title"    text="Adjusting the Trigger Radius"/>
         <text name="helpLine_wt_su_p2_radius_text"     text="The radius controls how large the work zone is. The minimum is 1 metre and the maximum is 50 metres. A small radius (3-5 m) is good for a specific spot like a shop counter. A larger radius (10-20 m) suits a whole building or yard area. If you find you cannot trigger the E-key prompt when standing where you expect, try increasing the radius slightly. Radius changes take effect immediately without needing to restart."/>
 
@@ -158,7 +158,7 @@
         <text name="helpLine_wt_sh_p3_end_title"      text="Ending the Shift Manually"/>
         <text name="helpLine_wt_sh_p3_end_text"       text="To end your shift voluntarily, stand inside the trigger zone and use your Interact control again. The prompt will now read End Shift. Pressing it immediately stops the timer, calculates the final wage, and deposits it into your farm account. A summary notification appears briefly showing how much you earned. The HUD panel closes and the map icon returns to green. You can start a new shift at the same or any other workplace straight away."/>
         <text name="helpLine_wt_sh_p3_pay_title"      text="How the Payout is Calculated"/>
-        <text name="helpLine_wt_sh_p3_pay_text"       text="The formula is simple: payout equals the hourly wage of the workplace multiplied by the number of in-game hours worked, multiplied by the global Wage Multiplier from settings. For example, a 500 per hour workplace worked for 2 in-game hours with a 1.0x multiplier pays 1,000. With a 1.5x multiplier the same shift pays 1,500. Fractions of an hour are included - a 30-minute shift at 500 per hour pays 250."/>
+        <text name="helpLine_wt_sh_p3_pay_text"       text="The formula is simple: payout equals the hourly wage of the workplace multiplied by the number of in-game hours worked, multiplied by the global Wage Multiplier from settings. For example, a 50 per hour workplace worked for 2 in-game hours with a 1.0x multiplier pays 100. With a 1.5x multiplier the same shift pays 150. Fractions of an hour are included - a 30-minute shift at 50 per hour pays 25."/>
 
         <!-- ── Managing Workplaces, Page 1: The manager ── -->
         <text name="helpLine_wt_mg_p1_title"         text="The Workplace Manager"/>
@@ -219,7 +219,7 @@
         <!-- ── Tips and Multiplayer, Page 3: Roleplay ideas ── -->
         <text name="helpLine_wt_tp_p3_title"           text="Roleplay Ideas"/>
         <text name="helpLine_wt_tp_p3_roleplay_title"  text="Making the Most of the Mod"/>
-        <text name="helpLine_wt_tp_p3_roleplay_text"   text="The mod becomes most immersive when you commit to the roleplay side of it. Set a realistic wage for each job - a minimum wage labourer might earn 150 per hour, a skilled tradesperson 600, and a specialist contractor 1500 or more. Only clock in when your character would realistically be at that location. Combine with other roleplay mods to build a full daily routine for your farmer character beyond just tending the fields."/>
+        <text name="helpLine_wt_tp_p3_roleplay_text"   text="The mod becomes most immersive when you commit to the roleplay side of it. Set a realistic wage for each job - a minimum wage labourer might earn 15 per hour, a skilled tradesperson 40, and a specialist contractor up to the limit of 100. Only clock in when your character would realistically be at that location. Combine with other roleplay mods to build a full daily routine for your farmer character beyond just tending the fields."/>
         <text name="helpLine_wt_tp_p3_ideas_title"     text="Workplace Ideas"/>
         <text name="helpLine_wt_tp_p3_ideas_text"      text="Here are some ideas to get you started: place a trigger at the gas station and call it Fuel Attendant, put one at a large barn and name it Livestock Caretaker, set one at the grain elevator for Grain Handler, drop one at a road junction for Road Maintenance Crew, or place one at your shop building for Farm Equipment Mechanic. On multiplayer servers each player can have their own set of jobs creating a whole economy of different professions sharing the same map."/>
 

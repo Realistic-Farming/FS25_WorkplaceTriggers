@@ -55,3 +55,33 @@
 - [x] `build.sh`: keeps the `.git` file out of the zip on both paths, and its Python fallback (taken when there is no `zip` command, as in Git Bash) names the zip `FS25_WorkplaceTriggers.zip` instead of after the folder, so `--deploy` copies the zip it just built rather than a missing or stale one.
 - [x] Built from a worktree (Python fallback; this machine's Git Bash has no `zip`) before and after this change: development wrote `bf-WorkplaceTriggers.zip`, named after the folder, with 45 entries, one of them the worktree `.git` file; this branch writes `FS25_WorkplaceTriggers.zip` with 44, exactly that file removed, every other entry byte-identical (CRC), nothing added. The `zip` command path gets the same `.git` exclusion but was not run here.
 - Build tooling only, no in-game check (TESTING row 576).
+
+## 2026-12-10: works without NetworkSync in single player and on a listen host (#44)
+
+- [x] `WTNetworkSyncBridge.requestAction` runs the handler on the server (single player and listen host) whether or not NetworkSync is active, and returns its result; only a pure client sends through NetworkSync. The server call is wrapped in pcall (an error returns false); `onAction` returns an explicit false when nothing ran (no system, bad args, unknown action, admin denial); `sendCreateTrigger` removes its optimistic client trigger again when the send fails.
+- [x] The "NetworkSync not detected" log line no longer says NetworkSync is required.
+- [x] `tools/test/lua/WT-44-no_networksync_need_test.lua` (45 rows) and `tools/test/mutate_wt44_no_networksync.py` (15 mutants).
+- [~] Owed: in game with no NetworkSync installed; a two-machine multiplayer run with NetworkSync.
+- [ ] A pure multiplayer client with no NetworkSync still has no transport (the old event class was removed). Not part of this item.
+- [ ] Follow-ups decided on #44: wage default and limit, flat and daily rules, game hours counted as they pass.
+- [ ] A pure client with no NetworkSync still gets no warning from the edit and delete dialogs (they ignore the result; only create checks it). Existing gap, not part of this item.
+
+## 2026-12-10: default wage 20 an hour, limit of 100 an hour (#44)
+
+- [x] `WorkplaceShiftTracker`: `DEFAULT_WAGE = 20`, `WAGE_MAX = 100`, `clampWage(wage)` (nil, text and NaN give 20; negative gives 0; whole numbers).
+- [x] The limit is applied in `registerTrigger` (create, load, placeable, ledger, client copy), `onUpdateTrigger`, `applyPendingRestore`, `setHourlyWage`, and when a shift starts (both the per-farm slot and the host slot).
+- [x] `clampPaySchedule` and `clampTimeMultiplier` (0, 1, 3, 5, 10) are applied in `registerTrigger` and `onUpdateTrigger`: found by review, a crafted multiplier of 100000 made the wage limit worth nothing.
+- [x] Editor: new workplaces start at 20; the plus button stops at the limit; a saved wage over the limit shows cut.
+- [x] Defaults of 500 replaced with 20 in the save file read, the placeable, the bridge, the ledger bridge and the WorkerCosts hand-over. English help text updated (the other languages keep the old text until translated).
+- [x] `tools/test/lua/WT-44-wage_limit_test.lua` and `tools/test/mutate_wt44_wage_limit.py` (22 mutants). The `WT-44-no_networksync_need_test.lua` rows now use a 100 an hour wage (500 is no longer allowed).
+- [ ] The other language files still describe the old range and default 500 in their help text.
+- [ ] The Wage Multiplier (0.1 to 5.0 in `WorkplaceSettings.lua`) can raise the pay above the limit; the decision does not say whether it should.
+
+## 2026-12-10: Flat pay needs a 4 game hour shift and pays once per workplace per game day (#44)
+
+- [x] `WorkplaceShiftTracker`: `FLAT_MIN_SHIFT_HOURS = 4`, `getFlatEarnings`, `isFlatPaidToday`, `markFlatPaid` (key "farmId:triggerId", value the game day from `environment.currentMonotonicDay`; entries of earlier days are dropped when a new one is written). Used by the per-farm slot, the host slot, and both penalty ends.
+- [x] The host-slot clear after the per-farm pay reports what the per-farm path paid (`_lastFarmPaid`), so the host HUD does not show 0 after the day was used.
+- [x] `WorkplaceSaveLoad`: the paid days are saved and loaded (`workplaceTriggers.flatPay.entry`).
+- [x] `tools/test/lua/WT-44-flat_min_shift_test.lua` (52 rows) and `tools/test/mutate_wt44_flat_min_shift.py` (20 mutants).
+- [ ] Two farms at one workplace: one pay per farm per day (the decision does not say). Ask if the maintainers want one pay per workplace in all.
+- [ ] The Flat hours still use the time scale at clock-out until the "count game hours as they pass" PR lands.

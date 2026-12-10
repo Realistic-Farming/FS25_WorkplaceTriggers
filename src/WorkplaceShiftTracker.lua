@@ -21,6 +21,46 @@ WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- wage paid once per in-game day 
 --   inGameHours = (elapsedRealMs * timeScale) / (1000 * 60 * 60)
 -- where timeScale is e.g. 120 for the FS25 default 120x speed.
 
+-- Wage rules decided on #44 (sasha-rf, 2026-12-10): a new workplace pays 20 an hour, and the
+-- editor and the server limit the wage to 100 an hour. The issue asks for "100 an hour, or the
+-- same for each shift", so the one limit of 100 applies to the stored number for every pay
+-- schedule: a wage per hour (Hourly), a pay per shift (Flat), a rate per day (Daily).
+WorkplaceShiftTracker.DEFAULT_WAGE = 20
+WorkplaceShiftTracker.WAGE_MAX     = 100
+
+-- Returns a whole wage between 0 and the limit. nil, NaN and text give the default wage; a
+-- negative number gives 0; infinity gives the limit.
+function WorkplaceShiftTracker.clampWage(wage)
+    local n = tonumber(wage)
+    if n == nil or n ~= n then
+        return WorkplaceShiftTracker.DEFAULT_WAGE
+    end
+    if n < 0 then return 0 end
+    if n > WorkplaceShiftTracker.WAGE_MAX then return WorkplaceShiftTracker.WAGE_MAX end
+    return math.floor(n)
+end
+
+-- Flat pay rules decided on #44 (sasha-rf, 2026-12-10): a Flat shift pays only after a minimum
+-- shift of 4 game hours, and only once per workplace per game day.
+WorkplaceShiftTracker.FLAT_MIN_SHIFT_HOURS = 4
+
+-- The server also holds the other two inputs of the pay to the values the editor offers:
+-- the pay schedule (hourly, flat, daily) and the fixed time multiplier (0 Auto, 1, 3, 5, 10).
+-- A multiplier of 100000 would otherwise make the wage limit worth nothing.
+function WorkplaceShiftTracker.clampPaySchedule(schedule)
+    if schedule == WorkplaceShiftTracker.PAY_FLAT or schedule == WorkplaceShiftTracker.PAY_DAILY then
+        return schedule
+    end
+    return WorkplaceShiftTracker.PAY_HOURLY
+end
+
+function WorkplaceShiftTracker.clampTimeMultiplier(multiplier)
+    if multiplier == 1 or multiplier == 3 or multiplier == 5 or multiplier == 10 then
+        return multiplier
+    end
+    return 0
+end
+
 local function wtLog(msg)
     print("[WorkplaceTriggers] ShiftTracker: " .. tostring(msg))
 end
@@ -50,6 +90,11 @@ function WorkplaceShiftTracker.new(system)
     --     timeMultiplier, shiftStartTime }
     -- -------------------------------------------------------
     self._farmShifts = {}
+
+    -- Game day of the last Flat pay, keyed "farmId:triggerId". Saved with the workplaces so a
+    -- save and load on the same game day does not allow a second pay. Entries of earlier days
+    -- are dropped when a new one is written.
+    self._flatPaidDay = {}
 
     -- Shift history log (capped at 50 entries)
     self.shiftHistory      = {}
@@ -84,13 +129,44 @@ function WorkplaceShiftTracker:startShiftForFarm(farmId, trigger)
     self._farmShifts[fid] = {
         triggerId      = trigger.id,
         workplaceName  = trigger.workplaceName  or "Workplace",
-        hourlyWage     = trigger.hourlyWage     or 500,
+        hourlyWage     = WorkplaceShiftTracker.clampWage(trigger.hourlyWage),
         paySchedule    = trigger.paySchedule    or WorkplaceShiftTracker.PAY_HOURLY,
         timeMultiplier = trigger.timeMultiplier or 0,
         shiftStartTime = self:getCurrentMissionTime(),
     }
     wtLog(string.format("startShiftForFarm: farm=%d trigger='%s' $%d/hr",
-        fid, trigger.workplaceName or "?", trigger.hourlyWage or 500))
+        fid, trigger.workplaceName or "?", self._farmShifts[fid].hourlyWage))
+end
+
+-- The current game day (a whole day count that rises at midnight of game time).
+function WorkplaceShiftTracker:getGameDay()
+    local env = g_currentMission and g_currentMission.environment
+    if env == nil then return 0 end
+    return env.currentMonotonicDay or env.currentDay or 0
+end
+
+local function flatKey(farmId, triggerId)
+    return tostring(farmId or 1) .. ":" .. tostring(triggerId)
+end
+
+function WorkplaceShiftTracker:isFlatPaidToday(farmId, triggerId)
+    return self._flatPaidDay[flatKey(farmId, triggerId)] == self:getGameDay()
+end
+
+function WorkplaceShiftTracker:markFlatPaid(farmId, triggerId)
+    local today = self:getGameDay()
+    for k, day in pairs(self._flatPaidDay) do
+        if day ~= today then self._flatPaidDay[k] = nil end
+    end
+    self._flatPaidDay[flatKey(farmId, triggerId)] = today
+end
+
+-- Flat pay for a shift of `hours` game hours: the wage after the minimum shift, once per
+-- workplace per game day, else 0.
+function WorkplaceShiftTracker:getFlatEarnings(farmId, triggerId, wage, hours, mult)
+    if (hours or 0) < WorkplaceShiftTracker.FLAT_MIN_SHIFT_HOURS then return 0 end
+    if self:isFlatPaidToday(farmId, triggerId) then return 0 end
+    return math.floor(wage * mult)
 end
 
 function WorkplaceShiftTracker:isShiftActiveForFarm(farmId)
@@ -118,7 +194,7 @@ function WorkplaceShiftTracker:getCurrentEarningsForFarm(farmId)
     local hours = (realElapsedMs * timeScale) / (1000.0 * 60.0 * 60.0)
 
     if sched == WorkplaceShiftTracker.PAY_FLAT then
-        return math.floor(entry.hourlyWage * mult)
+        return self:getFlatEarnings(fid, entry.triggerId, entry.hourlyWage, hours, mult)
     elseif sched == WorkplaceShiftTracker.PAY_DAILY then
         return math.floor(entry.hourlyWage * (hours / 24.0) * mult)
     else
@@ -152,6 +228,9 @@ function WorkplaceShiftTracker:endShiftForFarm(farmId)
     -- Pay the farm
     if earnings > 0 then
         self.system.financeIntegration:addMoney(earnings, entry.workplaceName, fid)
+        if entry.paySchedule == WorkplaceShiftTracker.PAY_FLAT then
+            self:markFlatPaid(fid, entry.triggerId)
+        end
     end
     self.totalEarned = self.totalEarned + earnings
 
@@ -168,6 +247,7 @@ function WorkplaceShiftTracker:endShiftForFarm(farmId)
     -- Remove from table
     local workplaceName = entry.workplaceName
     self._farmShifts[fid] = nil
+    self._lastFarmPaid = { farm = fid, amount = earnings, full = earnings }
     return earnings, workplaceName
 end
 
@@ -196,6 +276,9 @@ function WorkplaceShiftTracker:endShiftPenaltyForFarm(farmId)
 
     if penaltyPay > 0 then
         self.system.financeIntegration:addMoney(penaltyPay, entry.workplaceName, fid)
+        if entry.paySchedule == WorkplaceShiftTracker.PAY_FLAT then
+            self:markFlatPaid(fid, entry.triggerId)
+        end
     end
     self.totalEarned = self.totalEarned + penaltyPay
 
@@ -210,6 +293,7 @@ function WorkplaceShiftTracker:endShiftPenaltyForFarm(farmId)
 
     local workplaceName = entry.workplaceName
     self._farmShifts[fid] = nil
+    self._lastFarmPaid = { farm = fid, amount = penaltyPay, full = fullEarnings }
     return penaltyPay, workplaceName
 end
 
@@ -230,10 +314,11 @@ function WorkplaceShiftTracker:startShift(trigger, silentStart)
         self:endShift()
     end
 
+    self._lastFarmPaid       = nil   -- what an earlier per-farm shift paid is not this shift's
     self.activeTriggerId     = trigger.id
     self.activeWorkplaceName = trigger.workplaceName or "Workplace"
-    self.activeHourlyWage    = trigger.hourlyWage or 500
     self.activePaySchedule   = trigger.paySchedule or WorkplaceShiftTracker.PAY_HOURLY
+    self.activeHourlyWage    = WorkplaceShiftTracker.clampWage(trigger.hourlyWage)
     self.activeTimeMultiplier = trigger.timeMultiplier or 0
     self.shiftStartTime      = self:getCurrentMissionTime()
     self.shiftElapsedMs      = 0
@@ -255,6 +340,11 @@ function WorkplaceShiftTracker:endShift(skipPayout)
     end
 
     local earnings = self:getCurrentEarnings()
+    -- The per-farm path has paid already and marked a Flat pay as taken for the day, so the
+    -- host-slot clear reports what that path paid, not a fresh 0.
+    local lp = self._lastFarmPaid
+    if skipPayout and lp ~= nil and lp.farm == self.activeFarmId then earnings = lp.amount end
+    self._lastFarmPaid = nil
     local elapsedHours = self:getElapsedHours()
 
     wtLog(string.format("Shift ended at '%s' | %.2f hrs | $%d earned",
@@ -271,6 +361,9 @@ function WorkplaceShiftTracker:endShift(skipPayout)
         -- Pay the farm (use activeFarmId set at shift start from the client's event)
         if earnings > 0 then
             self.system.financeIntegration:addMoney(earnings, self.activeWorkplaceName, self.activeFarmId)
+            if self.activePaySchedule == WorkplaceShiftTracker.PAY_FLAT then
+                self:markFlatPaid(self.activeFarmId, self.activeTriggerId)
+            end
         end
 
         self.totalEarned = self.totalEarned + earnings
@@ -319,6 +412,11 @@ function WorkplaceShiftTracker:endShiftPenalty(skipPayout)
 
     local fullEarnings = self:getCurrentEarnings()
     local penaltyPay   = math.floor(fullEarnings * self.ABANDON_PAY_FRACTION)
+    local lp = self._lastFarmPaid
+    if skipPayout and lp ~= nil and lp.farm == self.activeFarmId then
+        fullEarnings, penaltyPay = lp.full, lp.amount
+    end
+    self._lastFarmPaid = nil
     local elapsedHours = self:getElapsedHours()
 
     wtLog(string.format(
@@ -335,6 +433,9 @@ function WorkplaceShiftTracker:endShiftPenalty(skipPayout)
         -- Pay only the penalty fraction
         if penaltyPay > 0 then
             self.system.financeIntegration:addMoney(penaltyPay, self.activeWorkplaceName, self.activeFarmId)
+            if self.activePaySchedule == WorkplaceShiftTracker.PAY_FLAT then
+                self:markFlatPaid(self.activeFarmId, self.activeTriggerId)
+            end
         end
 
         self.totalEarned = self.totalEarned + penaltyPay
@@ -500,8 +601,10 @@ function WorkplaceShiftTracker:getCurrentEarnings()
     local sched = self.activePaySchedule or WorkplaceShiftTracker.PAY_HOURLY
 
     if sched == WorkplaceShiftTracker.PAY_FLAT then
-        -- Flat rate: the wage IS the payout, paid in full at end of shift
-        return math.floor(self.activeHourlyWage * mult)
+        -- Flat rate: the wage IS the payout, paid in full at the end of a shift of at least
+        -- 4 game hours, once per workplace per game day (#44)
+        return self:getFlatEarnings(self.activeFarmId, self.activeTriggerId, self.activeHourlyWage,
+            self:getElapsedHours(), mult)
 
     elseif sched == WorkplaceShiftTracker.PAY_DAILY then
         -- Daily rate: wage per in-game day (24 in-game hours)

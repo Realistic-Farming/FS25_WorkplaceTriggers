@@ -20,7 +20,7 @@ local WTEditDialog_mt = Class(WTEditDialog, MessageDialog)
 
 WTEditDialog.WAGE_STEPS   = {1, 10, 100}
 WTEditDialog.WAGE_MIN     = 0
-WTEditDialog.WAGE_MAX     = 99999
+-- The largest wage is WorkplaceShiftTracker.WAGE_MAX (100), for every pay schedule. Decided on #44.
 WTEditDialog.RADIUS_MIN   = 1
 WTEditDialog.RADIUS_MAX   = 300
 WTEditDialog.RADIUS_STEP  = 5
@@ -30,7 +30,7 @@ function WTEditDialog.new(target, custom_mt)
     self.system      = nil
     self.trigger     = nil    -- existing trigger being edited, or nil for new
     self.isNew       = false
-    self.wage        = 500
+    self.wage        = WorkplaceShiftTracker.DEFAULT_WAGE
     self.radius      = 4
     self.wageStep    = 10     -- current wage adjustment step
     self.paySchedule      = WorkplaceShiftTracker.PAY_HOURLY
@@ -58,7 +58,7 @@ function WTEditDialog:setData(system, trigger, isNew)
     if isNew or trigger == nil then
         -- Defaults for new trigger
         self.trigger        = nil
-        self.wage           = 500
+        self.wage           = WorkplaceShiftTracker.DEFAULT_WAGE
         self.radius         = 5
         self.wageStep       = 10
         self.paySchedule     = WorkplaceShiftTracker.PAY_HOURLY
@@ -68,7 +68,7 @@ function WTEditDialog:setData(system, trigger, isNew)
         self:snapToPlayer()
     else
         self.trigger     = trigger
-        self.wage        = trigger.hourlyWage    or 500
+        self.wage        = WorkplaceShiftTracker.clampWage(trigger.hourlyWage)
         self.radius      = trigger.triggerRadius or 5
         self.posX        = trigger.posX or 0
         self.posY        = trigger.posY or 0
@@ -200,7 +200,7 @@ end
 -- =========================================================
 local function getSchedHint(sched)
     if sched == WorkplaceShiftTracker.PAY_FLAT then
-        return g_i18n:getText("wt_sched_hint_flat")   or "Fixed payout at end of shift"
+        return g_i18n:getText("wt_sched_hint_flat")   or "Fixed payout after 4 game hours, once a day"
     elseif sched == WorkplaceShiftTracker.PAY_DAILY then
         return g_i18n:getText("wt_sched_hint_daily")  or "Earns wage x in-game days worked"
     end
@@ -382,7 +382,7 @@ function WTEditDialog:onClickWageDec()
 end
 
 function WTEditDialog:onClickWageInc()
-    self.wage = math.min(self.WAGE_MAX, self.wage + self.wageStep)
+    self.wage = math.min(WorkplaceShiftTracker.WAGE_MAX, self.wage + self.wageStep)
     self:updateWageDisplay()
 end
 
@@ -449,8 +449,8 @@ function WTEditDialog:onClickSave()
         -- BUILD 10:17 (Sam DESIGN 09:56): SAVE now has two honest outcomes instead of
         -- one optimistic close. sendCreateTrigger's result travels up from the actual
         -- registerTrigger on the synchronous listen-host path (an explicit false means
-        -- the server-side create refused or errored; false also means the bridge is
-        -- inactive and nothing was created at all). A hard fail keeps the form open
+        -- the server-side create refused or errored; false also means a pure client
+        -- with no way to send, so nothing was created at all). A hard fail keeps the form open
         -- with the player's input intact and raises the standard blinking warning;
         -- only a success closes the form and reopens the Manager list, which reads
         -- live from the triggerManager the create just wrote, so the new row is there
