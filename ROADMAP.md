@@ -70,3 +70,12 @@
 - [x] Existing saves: a stored wage above the limit is cut to it when the save loads (a saved 500 an hour pays 100) and the next save writes the cut value; a wage at or under the limit is kept as it is; a save with no wage gets 20.
 - [~] Not proved: in game with a real save; a two-machine multiplayer run.
 - Open: the decision names the limit "100 an hour". For Flat and Daily the same 100 is used, the literal reading of the issue ("or the same for each shift"). If a higher per-shift or per-day limit is wanted (for example 100 an hour over 8 game hours, 800), it is one constant. The global Wage Multiplier (up to 5.0 in the settings code) still applies on top of the limit; the decision does not mention it.
+
+## 2026-12-10: Flat pay needs a 4 game hour shift and pays once per workplace per game day (#44)
+
+- [x] A Flat workplace pays its wage only when the shift lasted at least 4 game hours, and only once per workplace per game day (for each farm). A shorter shift, or a second shift the same day, ends with no pay. Before, two presses of the interact key paid the full wage with no limit.
+- [x] The day of a shift is the game day at clock-out. A short shift does not use up the day. The zone-leave penalty (20 percent) follows the same two rules and uses the day when it pays.
+- [x] The day already paid is saved with the workplaces, so a save and load on the same game day does not open a second pay.
+- [x] The live earnings in the HUD and the console show 0 until the 4 hours are done.
+- [~] Not proved: in game with a real save; a two-machine multiplayer run.
+- Open: the decision says "once per workplace per game day" and does not say what happens when two farms use the same workplace. This keeps one pay per farm per workplace per day. The hours of the shift are still counted the old way (real time times the time scale at clock-out); the next PR counts them as they pass.

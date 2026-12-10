@@ -76,3 +76,12 @@
 - [x] `tools/test/lua/WT-44-wage_limit_test.lua` and `tools/test/mutate_wt44_wage_limit.py` (22 mutants). The `WT-44-no_networksync_need_test.lua` rows now use a 100 an hour wage (500 is no longer allowed).
 - [ ] The other language files still describe the old range and default 500 in their help text.
 - [ ] The Wage Multiplier (0.1 to 5.0 in `WorkplaceSettings.lua`) can raise the pay above the limit; the decision does not say whether it should.
+
+## 2026-12-10: Flat pay needs a 4 game hour shift and pays once per workplace per game day (#44)
+
+- [x] `WorkplaceShiftTracker`: `FLAT_MIN_SHIFT_HOURS = 4`, `getFlatEarnings`, `isFlatPaidToday`, `markFlatPaid` (key "farmId:triggerId", value the game day from `environment.currentMonotonicDay`; entries of earlier days are dropped when a new one is written). Used by the per-farm slot, the host slot, and both penalty ends.
+- [x] The host-slot clear after the per-farm pay reports what the per-farm path paid (`_lastFarmPaid`), so the host HUD does not show 0 after the day was used.
+- [x] `WorkplaceSaveLoad`: the paid days are saved and loaded (`workplaceTriggers.flatPay.entry`).
+- [x] `tools/test/lua/WT-44-flat_min_shift_test.lua` (52 rows) and `tools/test/mutate_wt44_flat_min_shift.py` (20 mutants).
+- [ ] Two farms at one workplace: one pay per farm per day (the decision does not say). Ask if the maintainers want one pay per workplace in all.
+- [ ] The Flat hours still use the time scale at clock-out until the "count game hours as they pass" PR lands.
