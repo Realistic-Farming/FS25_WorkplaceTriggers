@@ -85,3 +85,14 @@
 - [x] `tools/test/lua/WT-44-flat_min_shift_test.lua` (52 rows) and `tools/test/mutate_wt44_flat_min_shift.py` (20 mutants).
 - [ ] Two farms at one workplace: one pay per farm per day (the decision does not say). Ask if the maintainers want one pay per workplace in all.
 - [ ] The Flat hours still use the time scale at clock-out until the "count game hours as they pass" PR lands.
+
+## 2026-12-10: game hours counted as they pass; Daily pays the full day rate for 8 game hours (#44)
+
+- [x] `WorkplaceShiftTracker:update` calls `countGameHours(dtSec)` first; every per-farm shift and the host-slot shift adds `dtSec x scale / 3600` game hours per frame. `gameHoursInFrame` uses the workplace's fixed multiplier when it has one, else `getMissionTimeScale()` (now `g_currentMission:getEffectiveTimeScale()` first, then `missionInfo.timeScale`, then 120).
+- [x] Hours are no longer derived from `g_currentMission.time` at clock-out (`shiftStartTime` is still stored but no longer read for hours).
+- [x] Daily: wage x hours / `NORMAL_SHIFT_HOURS` (8) instead of hours / 24.
+- [x] `tools/test/lua/WT-44-game_hours_test.lua` (34 rows) and `tools/test/mutate_wt44_game_hours.py` (20 mutants). The earlier WT-44 bars move the clock with a small `advanceTo` helper that counts the frame.
+- [ ] Open number: "about 8 game hours" is 8 here. Not from a measured source; it is the figure in the decision and in the audit table (a day rate is the full rate for about 8 hours).
+- [ ] Not decided: what a Daily shift shorter or longer than 8 hours pays (in proportion here), and any once-a-day limit for Daily.
+- [ ] To check in game: what `getEffectiveTimeScale` returns while the game is paused.
+- [ ] The other language files still describe the old Daily rule and the old wage range.

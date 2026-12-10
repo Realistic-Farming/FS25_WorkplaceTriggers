@@ -19,6 +19,16 @@ local function newSystem()
   return sys
 end
 
+-- Move the mission clock to `t` ms in one frame: the tracker counts the game hours of that frame
+-- at the time scale in force (#44: game hours are counted as they pass).
+local function advanceTo(t)
+  local dtMs = t - g_currentMission.time
+  g_currentMission.time = t
+  if g_WorkplaceSystem and g_WorkplaceSystem.shiftTracker and dtMs > 0 then
+    g_WorkplaceSystem.shiftTracker:countGameHours(dtMs / 1000)
+  end
+end
+
 local function setupMission(isServer, ns)
   g_currentMission = {
     _isServer = isServer, time = 0, missionInfo = { timeScale = 120 },
@@ -56,7 +66,7 @@ do
   sys:onInteractPressed()
   T.ok("a1 key starts a shift for farm 1 with no NetworkSync", sys.shiftTracker:isShiftActiveForFarm(1))
   T.ok("a2 host slot shows the shift", sys.shiftTracker:isShiftActive())
-  g_currentMission.time = 30000 -- 30 s real at 120x = 1 game hour
+  advanceTo(30000) -- 30 s real at 120x = 1 game hour
   sys:onInteractPressed()
   T.ok("a3 second key ends the shift", not sys.shiftTracker:isShiftActiveForFarm(1))
   T.eq("a4 one payment", #money, 1)
@@ -90,7 +100,7 @@ do
   local sys = newSystem()
   sys.triggerManager:registerTrigger(trigger("t1"))
   sys:onInteractPressed()
-  g_currentMission.time = 30000
+  advanceTo(30000)
   T.eq("p1 penalty end returns true", WTNetworkSyncBridge.sendShiftEnd(true), true)
   T.ok("p2 shift cleared", not sys.shiftTracker:isShiftActiveForFarm(1))
   T.eq("p3 penalty pays 20 percent once", #money == 1 and money[1].amount, 20)

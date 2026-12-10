@@ -79,3 +79,11 @@
 - [x] The live earnings in the HUD and the console show 0 until the 4 hours are done.
 - [~] Not proved: in game with a real save; a two-machine multiplayer run.
 - Open: the decision says "once per workplace per game day" and does not say what happens when two farms use the same workplace. This keeps one pay per farm per workplace per day. The hours of the shift are still counted the old way (real time times the time scale at clock-out); the next PR counts them as they pass.
+
+## 2026-12-10: game hours counted as they pass; Daily pays the full day rate for 8 game hours (#44)
+
+- [x] The game hours of a shift are counted frame by frame at the time scale in force in that frame (the engine's effective time scale, which also covers the sleep speed), or at the fixed multiplier of a workplace set to x1, x3, x5 or x10. Raising or lowering the speed before clock-out no longer re-rates the shift. Game hours only, never a wall clock.
+- [x] Daily: the wage is the full day rate for a normal shift of 8 game hours. Before, 8 hours paid a third of it (hours over 24).
+- [x] The 4 game hour minimum of Flat pay now uses the counted hours, so raising the speed at clock-out cannot meet it.
+- [~] Not proved: in game with a real save; how a paused game reports its time scale; a two-machine multiplayer run.
+- Open: the decision gives "about 8 game hours", so 8 is used as a constant. It does not say what a shorter or longer Daily shift pays; this PR pays in proportion (4 hours half the rate, 16 hours two rates) and puts no once-a-day limit on Daily.

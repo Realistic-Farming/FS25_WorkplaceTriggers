@@ -17,6 +17,16 @@ local function newSystem()
   return sys
 end
 
+-- Move the mission clock to `t` ms in one frame: the tracker counts the game hours of that frame
+-- at the time scale in force (#44: game hours are counted as they pass).
+local function advanceTo(t)
+  local dtMs = t - g_currentMission.time
+  g_currentMission.time = t
+  if g_WorkplaceSystem and g_WorkplaceSystem.shiftTracker and dtMs > 0 then
+    g_WorkplaceSystem.shiftTracker:countGameHours(dtMs / 1000)
+  end
+end
+
 local function setupMission()
   g_currentMission = {
     _isServer = true, time = 0, missionInfo = { timeScale = 120, savegameDirectory = "/save" },
@@ -94,7 +104,7 @@ do
   T.eq("c1 a workplace registered with 500 an hour holds 100", t.hourlyWage, 100)
   t.hourlyWage = 99999 -- a path that edits the record directly after registering
   sys:onInteractPressed()
-  g_currentMission.time = 30000 -- 30 s at 120x = 1 game hour
+  advanceTo(30000) -- 30 s at 120x = 1 game hour
   sys:onInteractPressed()
   T.eq("c2 one game hour pays at most 100", money[1] and money[1].amount, 100)
   T.eq("c3 one payment", #money, 1)
@@ -113,7 +123,7 @@ do
   WTNetworkSyncBridge.sendCreateTrigger({ workplaceName = "Barn", triggerRadius = 4, posX = 0, posY = 0, posZ = 0 })
   sys.triggerManager:getAllTriggers()[1].playerInside = true
   sys:onInteractPressed()
-  g_currentMission.time = 30000
+  advanceTo(30000)
   sys:onInteractPressed()
   T.eq("d1 a default workplace pays 20 for one game hour", money[1] and money[1].amount, 20)
   T.eq("d2 the default is a named constant of 20", WorkplaceShiftTracker.DEFAULT_WAGE, 20)

@@ -13,13 +13,14 @@ WorkplaceShiftTracker_mt = Class(WorkplaceShiftTracker)
 -- Pay schedule types
 WorkplaceShiftTracker.PAY_HOURLY = "hourly"   -- wage * in-game hours elapsed
 WorkplaceShiftTracker.PAY_FLAT   = "flat"     -- fixed amount paid at end of shift
-WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- wage paid once per in-game day worked
+WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- the full day rate for a normal shift of 8 game hours
 
--- In-game time multiplier: FS25 default is 120x (1 real second = 2 in-game minutes).
--- g_currentMission.missionInfo.timeScale stores the speed factor.
--- We calculate real elapsed ms and convert to in-game hours:
---   inGameHours = (elapsedRealMs * timeScale) / (1000 * 60 * 60)
--- where timeScale is e.g. 120 for the FS25 default 120x speed.
+-- Game hours of a shift are COUNTED AS THEY PASS (#44, sasha-rf 2026-12-10): every update adds
+--   dtMs * timeScaleNow / 3600000
+-- to the shift, where timeScaleNow is the scale in force during that frame (the engine's
+-- effective time scale: it follows the speed the player sets and the sleep speed), or the fixed
+-- multiplier of the workplace (x1, x3, x5, x10). A change of the time scale later in the shift,
+-- or at clock-out, does not re-rate the hours already worked. Game hours only, never a wall clock.
 
 -- Wage rules decided on #44 (sasha-rf, 2026-12-10): a new workplace pays 20 an hour, and the
 -- editor and the server limit the wage to 100 an hour. The issue asks for "100 an hour, or the
@@ -27,6 +28,10 @@ WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- wage paid once per in-game day 
 -- schedule: a wage per hour (Hourly), a pay per shift (Flat), a rate per day (Daily).
 WorkplaceShiftTracker.DEFAULT_WAGE = 20
 WorkplaceShiftTracker.WAGE_MAX     = 100
+
+-- A normal shift is about 8 game hours (the decision on #44 gives "about 8 game hours"; no
+-- measured source). Daily pays the full day rate for it.
+WorkplaceShiftTracker.NORMAL_SHIFT_HOURS = 8
 
 -- Returns a whole wage between 0 and the limit. nil, NaN and text give the default wage; a
 -- negative number gives 0; infinity gives the limit.
@@ -77,6 +82,7 @@ function WorkplaceShiftTracker.new(system)
     self.activeFarmId       = 1     -- farm to pay when shift ends (set from shift-start event)
     self.shiftStartTime     = nil   -- g_currentMission.time at shift start (ms)
     self.shiftElapsedMs     = 0     -- kept for reset/compat; not accumulated during play
+    self.shiftGameHours     = 0     -- game hours of the host-slot shift, counted as they pass
     self.shiftOwnerIsLocal  = true  -- false when shift belongs to a remote MP client
     self.totalEarned        = 0     -- lifetime earnings this session
 
@@ -133,6 +139,7 @@ function WorkplaceShiftTracker:startShiftForFarm(farmId, trigger)
         paySchedule    = trigger.paySchedule    or WorkplaceShiftTracker.PAY_HOURLY,
         timeMultiplier = trigger.timeMultiplier or 0,
         shiftStartTime = self:getCurrentMissionTime(),
+        gameHours      = 0,   -- counted as they pass, see update()
     }
     wtLog(string.format("startShiftForFarm: farm=%d trigger='%s' $%d/hr",
         fid, trigger.workplaceName or "?", self._farmShifts[fid].hourlyWage))
@@ -182,21 +189,13 @@ function WorkplaceShiftTracker:getCurrentEarningsForFarm(farmId)
     local mult   = (self.system and self.system.settings and self.system.settings.wageMultiplier) or 1.0
     local sched  = entry.paySchedule or WorkplaceShiftTracker.PAY_HOURLY
 
-    -- Compute elapsed hours for this specific farm's shift
-    local realElapsedMs = self:getCurrentMissionTime() - (entry.shiftStartTime or 0)
-    if realElapsedMs < 0 then realElapsedMs = 0 end
-    local timeScale
-    if (entry.timeMultiplier or 0) == 0 then
-        timeScale = self:getMissionTimeScale()
-    else
-        timeScale = entry.timeMultiplier
-    end
-    local hours = (realElapsedMs * timeScale) / (1000.0 * 60.0 * 60.0)
+    -- Game hours this farm's shift has counted so far
+    local hours = entry.gameHours or 0
 
     if sched == WorkplaceShiftTracker.PAY_FLAT then
         return self:getFlatEarnings(fid, entry.triggerId, entry.hourlyWage, hours, mult)
     elseif sched == WorkplaceShiftTracker.PAY_DAILY then
-        return math.floor(entry.hourlyWage * (hours / 24.0) * mult)
+        return math.floor(entry.hourlyWage * (hours / WorkplaceShiftTracker.NORMAL_SHIFT_HOURS) * mult)
     else
         return math.floor(entry.hourlyWage * hours * mult)
     end
@@ -213,11 +212,7 @@ function WorkplaceShiftTracker:endShiftForFarm(farmId)
     end
 
     local earnings     = self:getCurrentEarningsForFarm(fid)
-    local realElapsedMs = self:getCurrentMissionTime() - (entry.shiftStartTime or 0)
-    if realElapsedMs < 0 then realElapsedMs = 0 end
-    local timeScale    = ((entry.timeMultiplier or 0) == 0)
-                         and self:getMissionTimeScale() or entry.timeMultiplier
-    local elapsedHours = (realElapsedMs * timeScale) / (1000.0 * 60.0 * 60.0)
+    local elapsedHours = entry.gameHours or 0
 
     wtLog(string.format("endShiftForFarm: farm=%d '%s' %.2f hrs $%d",
         fid, entry.workplaceName or "?", elapsedHours, earnings))
@@ -263,11 +258,7 @@ function WorkplaceShiftTracker:endShiftPenaltyForFarm(farmId)
     local fullEarnings = self:getCurrentEarningsForFarm(fid)
     local penaltyPay   = math.floor(fullEarnings * WorkplaceShiftTracker.ABANDON_PAY_FRACTION)
 
-    local realElapsedMs = self:getCurrentMissionTime() - (entry.shiftStartTime or 0)
-    if realElapsedMs < 0 then realElapsedMs = 0 end
-    local timeScale    = ((entry.timeMultiplier or 0) == 0)
-                         and self:getMissionTimeScale() or entry.timeMultiplier
-    local elapsedHours = (realElapsedMs * timeScale) / (1000.0 * 60.0 * 60.0)
+    local elapsedHours = entry.gameHours or 0
 
     wtLog(string.format("endShiftPenaltyForFarm: farm=%d '%s' %.2f hrs full=$%d penalty=$%d",
         fid, entry.workplaceName or "?", elapsedHours, fullEarnings, penaltyPay))
@@ -322,6 +313,7 @@ function WorkplaceShiftTracker:startShift(trigger, silentStart)
     self.activeTimeMultiplier = trigger.timeMultiplier or 0
     self.shiftStartTime      = self:getCurrentMissionTime()
     self.shiftElapsedMs      = 0
+    self.shiftGameHours      = 0     -- counted as they pass, see update()
     self.shiftOwnerIsLocal   = true  -- caller sets false for remote-client shifts
 
     wtLog(string.format("Shift started at '%s' | $%d/hr", self.activeWorkplaceName, self.activeHourlyWage))
@@ -395,6 +387,7 @@ function WorkplaceShiftTracker:endShift(skipPayout)
     self.activeFarmId         = 1
     self.shiftStartTime      = nil
     self.shiftElapsedMs      = 0
+    self.shiftGameHours      = 0
     self.shiftOwnerIsLocal   = true
 end
 
@@ -468,6 +461,7 @@ function WorkplaceShiftTracker:endShiftPenalty(skipPayout)
     self.activeFarmId         = 1
     self.shiftStartTime      = nil
     self.shiftElapsedMs      = 0
+    self.shiftGameHours      = 0
     self.shiftOwnerIsLocal   = true
 end
 
@@ -480,11 +474,37 @@ WorkplaceShiftTracker.WARN_EXTRA_RADIUS  = 8.0    -- metres beyond trigger radiu
 
 function WorkplaceShiftTracker:update(dtSec)
     if not self.isInitialized then return end
-    if not self:isShiftActive() then return end
 
-    -- Elapsed time is computed on-the-fly from shiftStartTime in getElapsedHours(),
-    -- so both server and client stay in sync with the shared game clock.
+    -- Count the game hours of every running shift for this frame, at the time scale of this
+    -- frame. The per-farm shifts exist on the server; the host slot also runs on a client.
+    self:countGameHours(dtSec)
+
+    if not self:isShiftActive() then return end
     self:updateZoneCheck(dtSec)
+end
+
+-- Adds dtSec real seconds at the time scale in force now to every running shift.
+function WorkplaceShiftTracker:countGameHours(dtSec)
+    if dtSec == nil or dtSec ~= dtSec or dtSec <= 0 then return end
+    for _, entry in pairs(self._farmShifts) do
+        entry.gameHours = (entry.gameHours or 0) + self:gameHoursInFrame(dtSec, entry.timeMultiplier)
+    end
+    if self:isShiftActive() then
+        self.shiftGameHours = (self.shiftGameHours or 0) + self:gameHoursInFrame(dtSec, self.activeTimeMultiplier)
+    end
+end
+
+-- Game hours that dtSec real seconds are worth at the time scale of this moment. A workplace with
+-- a fixed multiplier (x1, x3, x5, x10) uses it; 0 (Auto) uses the engine's time scale now.
+function WorkplaceShiftTracker:gameHoursInFrame(dtSec, timeMultiplier)
+    local scale
+    if (timeMultiplier or 0) > 0 then
+        scale = timeMultiplier
+    else
+        scale = self:getMissionTimeScale()
+    end
+    if scale == nil or scale ~= scale or scale < 0 then return 0 end
+    return (dtSec * scale) / 3600.0
 end
 
 function WorkplaceShiftTracker:updateZoneCheck(dtSec)
@@ -575,19 +595,8 @@ end
 
 function WorkplaceShiftTracker:getElapsedHours()
     if not self:isShiftActive() then return 0 end
-    if not self.shiftStartTime then return 0 end
-    -- Compute elapsed from the game clock so server and client stay in sync.
-    -- g_currentMission.time is the authoritative real-ms counter on all machines.
-    local realElapsedMs = self:getCurrentMissionTime() - self.shiftStartTime
-    if realElapsedMs < 0 then realElapsedMs = 0 end
-    -- timeMultiplier: 0=Auto (server game speed), 1=real time, 3/5/10=fixed multipliers.
-    local timeScale
-    if self.activeTimeMultiplier == 0 then
-        timeScale = self:getMissionTimeScale()
-    else
-        timeScale = self.activeTimeMultiplier
-    end
-    return (realElapsedMs * timeScale) / (1000.0 * 60.0 * 60.0)
+    -- Game hours counted so far (counted as they pass, see update()).
+    return self.shiftGameHours or 0
 end
 
 function WorkplaceShiftTracker:getElapsedMinutes()
@@ -607,10 +616,10 @@ function WorkplaceShiftTracker:getCurrentEarnings()
             self:getElapsedHours(), mult)
 
     elseif sched == WorkplaceShiftTracker.PAY_DAILY then
-        -- Daily rate: wage per in-game day (24 in-game hours)
+        -- Daily rate: the wage is the full day rate for a normal shift of 8 game hours
+        -- (#44); a shorter or longer shift pays in proportion
         local hours = self:getElapsedHours()
-        local days  = hours / 24.0
-        return math.floor(self.activeHourlyWage * days * mult)
+        return math.floor(self.activeHourlyWage * (hours / WorkplaceShiftTracker.NORMAL_SHIFT_HOURS) * mult)
 
     else
         -- Hourly (default)
@@ -663,6 +672,15 @@ end
 -- e.g. 120 means 120 in-game seconds pass per real second.
 -- Returns the raw multiplier; getElapsedHours() handles the /3600 conversion.
 function WorkplaceShiftTracker:getMissionTimeScale()
+    -- The engine's effective time scale is what moves the game clock this frame: the speed the
+    -- player set, or the sleep speed (g_currentMission:getEffectiveTimeScale, LUADOC
+    -- BaleManager and MissionManager use it for game time).
+    if g_currentMission and type(g_currentMission.getEffectiveTimeScale) == "function" then
+        local ok, effective = pcall(g_currentMission.getEffectiveTimeScale, g_currentMission)
+        if ok and type(effective) == "number" and effective == effective then
+            return effective
+        end
+    end
     -- BUG FIX (issue #17): environment.timeScale does NOT exist in FS25.
     -- The correct authoritative field is missionInfo.timeScale.
     -- Using the wrong field returned nil, so the fallback of 120 was

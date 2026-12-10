@@ -18,6 +18,16 @@ local function newSystem()
   return sys
 end
 
+-- Move the mission clock to `t` ms in one frame: the tracker counts the game hours of that frame
+-- at the time scale in force (#44: game hours are counted as they pass).
+local function advanceTo(t)
+  local dtMs = t - g_currentMission.time
+  g_currentMission.time = t
+  if g_WorkplaceSystem and g_WorkplaceSystem.shiftTracker and dtMs > 0 then
+    g_WorkplaceSystem.shiftTracker:countGameHours(dtMs / 1000)
+  end
+end
+
 local function setupMission(day)
   g_currentMission = {
     _isServer = true, time = 0, missionInfo = { timeScale = 120, savegameDirectory = "/save" },
@@ -41,7 +51,7 @@ local function shift(sys, hours)
   local n0 = #money
   sys:onInteractPressed()
   local start = g_currentMission.time
-  g_currentMission.time = start + math.floor(hours * HOUR + 0.5)
+  advanceTo(start + math.floor(hours * HOUR + 0.5))
   sys:onInteractPressed()
   local paid = 0
   for i = n0 + 1, #money do paid = paid + money[i].amount end
@@ -86,24 +96,24 @@ do -- another workplace, another farm
   sys.triggerManager:registerTrigger(flat("w1", 80))
   local tr = sys.shiftTracker
   tr:startShiftForFarm(1, sys.triggerManager:getTriggerById("w1"))
-  g_currentMission.time = 4 * HOUR
+  advanceTo(4 * HOUR)
   T.eq("b8 farm 1 is paid", tr:endShiftForFarm(1), 80)
   sys.triggerManager:registerTrigger(flat("w2", 60))
   tr:startShiftForFarm(1, sys.triggerManager:getTriggerById("w2"))
-  g_currentMission.time = 8 * HOUR
+  advanceTo(8 * HOUR)
   T.eq("b9 another workplace the same day pays", tr:endShiftForFarm(1), 60)
   tr:startShiftForFarm(2, sys.triggerManager:getTriggerById("w1"))
-  g_currentMission.time = 12 * HOUR
+  advanceTo(12 * HOUR)
   T.eq("b10 another farm at the first workplace pays (the key is farm and workplace)", tr:endShiftForFarm(2), 80)
   tr:startShiftForFarm(1, sys.triggerManager:getTriggerById("w1"))
-  g_currentMission.time = 16 * HOUR
+  advanceTo(16 * HOUR)
   T.eq("b11 farm 1 at the first workplace again the same day pays nothing", tr:endShiftForFarm(1), 0)
 end
 do -- a shift over midnight: the day counted is the day of clock-out
   setupMission(10); local sys = newSystem()
   sys.triggerManager:registerTrigger(flat("n1", 80))
   sys:onInteractPressed()
-  g_currentMission.time = 6 * HOUR
+  advanceTo(6 * HOUR)
   g_currentMission.environment.currentMonotonicDay = 11
   sys:onInteractPressed()
   T.eq("b12 a shift from day 10 to day 11 pays once", #money, 1)
@@ -130,11 +140,11 @@ do
   setupMission(10); local sys = newSystem()
   sys.triggerManager:registerTrigger(flat("p1", 100))
   sys:onInteractPressed()
-  g_currentMission.time = 1 * HOUR
+  advanceTo(1 * HOUR)
   WTNetworkSyncBridge.sendShiftEnd(true)
   T.eq("d1 abandoning a flat shift before 4 hours pays nothing", #money, 0)
   sys:onInteractPressed()
-  g_currentMission.time = 6 * HOUR
+  advanceTo(6 * HOUR)
   WTNetworkSyncBridge.sendShiftEnd(true)
   T.eq("d2 abandoning after 4 hours pays 20 percent", money[1] and money[1].amount, 20)
   T.eq("d3 and that uses the day: a qualifying shift after it pays nothing", shift(sys, 4), 0)
@@ -145,10 +155,10 @@ do
   setupMission(10); local sys = newSystem()
   sys.triggerManager:registerTrigger(flat("l1", 80))
   sys:onInteractPressed()
-  g_currentMission.time = 1 * HOUR
+  advanceTo(1 * HOUR)
   T.eq("e1 live flat earnings at 1 hour are 0", sys.shiftTracker:getCurrentEarnings(), 0)
   T.eq("e1b and for the farm slot", sys.shiftTracker:getCurrentEarningsForFarm(1), 0)
-  g_currentMission.time = 4 * HOUR
+  advanceTo(4 * HOUR)
   T.eq("e2 live flat earnings at 4 hours are the wage", sys.shiftTracker:getCurrentEarnings(), 80)
   -- the host HUD is told what was paid, not 0 after the day was used up
   local told
@@ -179,7 +189,7 @@ do
   sl2:loadFromXMLFile({ savegameDirectory = "/save" })
   T.ok("f2 the workplace is back", sys2.triggerManager:getTriggerById("v1") ~= nil)
   sys2.triggerManager:getTriggerById("v1").playerInside = true
-  g_currentMission.time = 0
+  advanceTo(0)
   T.eq("f3 after load on the same game day a flat shift pays nothing", shift(sys2, 4), 0)
   g_currentMission.environment.currentMonotonicDay = 11
   T.eq("f4 after load on the next game day it pays", shift(sys2, 4), 80)
@@ -200,7 +210,7 @@ do
   setupMission(10); sys = newSystem()
   sys.triggerManager:registerTrigger(flat("z3", 80))
   sys:onInteractPressed()
-  g_currentMission.time = 3 * HOUR
+  advanceTo(3 * HOUR)
   T.eq("g5 live earnings at 3 hours are 0", sys.shiftTracker:getCurrentEarnings(), 0)
 end
 
@@ -210,17 +220,17 @@ do
   sys.triggerManager:registerTrigger(flat("o1", 80))
   local tr = sys.shiftTracker
   local trig = sys.triggerManager:getTriggerById("o1")
-  tr:startShift(trig, true); g_currentMission.time = 4 * HOUR; tr:endShift()
+  tr:startShift(trig, true); advanceTo(4 * HOUR); tr:endShift()
   T.eq("h1 a host-slot flat shift of 4 hours pays", money[1] and money[1].amount, 80)
-  tr:startShift(trig, true); g_currentMission.time = 8 * HOUR; tr:endShift()
+  tr:startShift(trig, true); advanceTo(8 * HOUR); tr:endShift()
   T.eq("h2 a second host-slot flat shift the same day pays nothing", #money, 1)
   sys.triggerManager:registerTrigger(flat("o2", 50))
-  tr:startShift(sys.triggerManager:getTriggerById("o2"), true); g_currentMission.time = 12 * HOUR; tr:endShift()
+  tr:startShift(sys.triggerManager:getTriggerById("o2"), true); advanceTo(12 * HOUR); tr:endShift()
   T.eq("h2b another workplace pays the same day", money[2] and money[2].amount, 50)
   g_currentMission.environment.currentMonotonicDay = 11
-  tr:startShift(trig, true); g_currentMission.time = 17 * HOUR; tr:endShiftPenalty()
+  tr:startShift(trig, true); advanceTo(17 * HOUR); tr:endShiftPenalty()
   T.eq("h3 a host-slot abandon after 4 hours the next day pays 20 percent", money[3] and money[3].amount, 16)
-  tr:startShift(trig, true); g_currentMission.time = 22 * HOUR; tr:endShift()
+  tr:startShift(trig, true); advanceTo(22 * HOUR); tr:endShift()
   T.eq("h4 and that used the day", #money, 3)
   -- old days are dropped when a new pay is written
   T.eq("h5 only the current day is kept", table.size(tr._flatPaidDay), 1)
@@ -236,7 +246,7 @@ do
   sys.hud = { onShiftEnded = function(_, name, earned) told = earned end }
   g_currentMission.getIsClient = function() return true end
   sys:onInteractPressed()                      -- a new shift (the day is already paid)
-  g_currentMission.time = g_currentMission.time + 5 * HOUR
+  advanceTo(g_currentMission.time + 5 * HOUR)
   T.ok("i2 delete accepted", WTNetworkSyncBridge.sendDeleteTrigger("q1"))
   T.eq("i3 the new shift paid nothing (day used)", #money, 1)
   T.eq("i4 the host HUD did not report the earlier 80", told, 0)
@@ -246,12 +256,12 @@ do -- the per-farm shift ended alone (host slot idle), then a host-slot shift is
   sys.triggerManager:registerTrigger(flat("q2", 80))
   local tr = sys.shiftTracker
   local trig = sys.triggerManager:getTriggerById("q2")
-  tr:startShiftForFarm(1, trig); g_currentMission.time = 4 * HOUR
+  tr:startShiftForFarm(1, trig); advanceTo(4 * HOUR)
   T.eq("i5 per-farm shift pays", tr:endShiftForFarm(1), 80)
   local told
   sys.hud = { onShiftEnded = function(_, name, earned) told = earned end }
   g_currentMission.getIsClient = function() return true end
-  tr:startShift(trig, true); g_currentMission.time = 9 * HOUR
+  tr:startShift(trig, true); advanceTo(9 * HOUR)
   T.ok("i6 delete accepted", WTNetworkSyncBridge.sendDeleteTrigger("q2"))
   T.eq("i7 the host HUD reports the new shift's own earnings (0, day used), not the earlier 80", told, 0)
 end
