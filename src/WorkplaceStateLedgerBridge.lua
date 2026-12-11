@@ -53,7 +53,7 @@ function WorkplaceStateLedgerBridge.buildState(sys)
             out.triggers[#out.triggers + 1] = {
                 id              = tostring(t.id or ""),
                 name            = t.workplaceName or "Workplace",
-                hourlyWage      = t.hourlyWage or 500,
+                hourlyWage      = t.hourlyWage or WorkplaceShiftTracker.DEFAULT_WAGE,
                 triggerRadius   = t.triggerRadius or 4,
                 posX            = t.posX or 0,
                 posY            = t.posY or 0,
@@ -92,11 +92,12 @@ function WorkplaceStateLedgerBridge.applyState(sys)
             sys.triggerManager:registerTrigger({
                 id              = t.id,
                 workplaceName   = t.name or "Workplace",
-                hourlyWage      = t.hourlyWage or 500,
+                hourlyWage      = t.hourlyWage or WorkplaceShiftTracker.DEFAULT_WAGE,
                 triggerRadius   = t.triggerRadius or 4,
                 posX            = t.posX or 0,
                 posY            = t.posY or 0,
                 posZ            = t.posZ or 0,
+                rotY            = t.rotY or 0,
                 paySchedule     = t.paySchedule or "hourly",
                 timeMultiplier  = t.timeMultiplier or 0,
                 endShiftOnLeave = t.endShiftOnLeave ~= false,

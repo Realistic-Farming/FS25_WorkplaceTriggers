@@ -25,8 +25,8 @@
 
 **Three pay schedules** — choose per trigger how you get paid:
 - **Hourly** — wage x in-game hours worked (classic time-on-clock pay)
-- **Flat Rate** — a fixed amount paid out at the end of every shift, regardless of time spent
-- **Daily** — wage x number of in-game days worked
+- **Flat Rate**: a fixed amount paid out at the end of a shift of at least 4 game hours, once per workplace per game day
+- **Daily**: the wage is the full day rate for a normal shift of 8 game hours (a shorter or longer shift pays in proportion)
 
 **Time multiplier per trigger** — control how fast in-game time counts for wage calculation. Options: Auto (follows server game speed), x1 (real time), x3, x5, x10.
 
