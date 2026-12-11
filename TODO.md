@@ -96,3 +96,7 @@
 - [ ] Not decided: what a Daily shift shorter or longer than 8 hours pays (in proportion here), and any once-a-day limit for Daily.
 - [ ] To check in game: what `getEffectiveTimeScale` returns while the game is paused.
 - [ ] The other language files still describe the old Daily rule and the old wage range.
+
+## Ledger path restores rotY (2026-12-11)
+- [x] One line in `applyState`, with a bar and a battery.
+- [ ] Not part of this change: an active shift is not saved through either path; the ledger block wins over the own file, so an edit made in a session without StateLedger is ignored later.

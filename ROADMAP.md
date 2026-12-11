@@ -87,3 +87,9 @@
 - [x] The 4 game hour minimum of Flat pay now uses the counted hours, so raising the speed at clock-out cannot meet it.
 - [~] Not proved: in game with a real save; how a paused game reports its time scale; a two-machine multiplayer run.
 - Open: the decision gives "about 8 game hours", so 8 is used as a constant. It does not say what a shorter or longer Daily shift pays; this PR pays in proportion (4 hours half the rate, 16 hours two rates) and puts no once-a-day limit on Daily.
+
+## 2026-12-11: a workplace keeps its rotation when StateLedger carries the state (no issue)
+
+- [x] `WorkplaceStateLedgerBridge.applyState` now restores `rotY`. `buildState` saved it and the own-file loader restored it, but the ledger path dropped it, so with StateLedger every workplace came back facing 0 after each load.
+- [x] Bar `WT-ledger_restores_rotY_test.lua` (development fails 5 of 10) and `mutate_wt_ledger_rotY.py` (13 mutants, all killed).
+- [~] Not proved: in game. Stacked on #48 (it changes the lines beside this one).
