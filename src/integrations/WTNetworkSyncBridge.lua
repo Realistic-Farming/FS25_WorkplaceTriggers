@@ -15,7 +15,8 @@
 --
 -- Delegate-when-present:
 --   * NetworkSync installed -> this bridge handles all MP sync
---   * NetworkSync absent    -> MP sync is not available (event class removed)
+--   * NetworkSync absent    -> single player and a listen host run every action
+--                              locally; a pure client has no transport
 -- =========================================================
 
 WTNetworkSyncBridge = WTNetworkSyncBridge or {}
@@ -167,12 +168,14 @@ local TRIGGER_ACTIONS = {
 local onShiftStart, onShiftEnd, onCreateTrigger, onUpdateTrigger, onDeleteTrigger, onSetTriggerPurpose
 
 local function onAction(userId, args)
-    if type(args) ~= "table" then return end
+    -- An explicit false means "nothing ran": the synchronous caller (the host's editor)
+    -- reports it instead of closing as if the action had worked.
+    if type(args) ~= "table" then return false end
     local actionType = args[1]
-    if actionType == nil then return end
+    if actionType == nil then return false end
 
     local sys = g_WorkplaceSystem
-    if sys == nil then return end
+    if sys == nil then return false end
 
     -- Trigger CRUD: admin only
     if TRIGGER_ACTIONS[actionType] then
@@ -186,7 +189,7 @@ local function onAction(userId, args)
                 and g_currentMission.userManager:getUserByUserId(userId)
             if user == nil or not (user.isMasterUser == true or user.isAdmin == true) then
                 wtLog("action '" .. tostring(actionType) .. "' denied: not admin")
-                return
+                return false
             end
         end
     end
@@ -208,7 +211,7 @@ local function onAction(userId, args)
     elseif actionType == "set_trigger_purpose" then
         result = onSetTriggerPurpose(sys, userId, args)
     else
-        return
+        return false
     end
 
     -- Mark state dirty so the next 1Hz batch includes the change
@@ -418,12 +421,22 @@ end
 -- On the server (listen-host or dedicated): runs onAction directly, then marks dirty.
 -- On a client: sends via NetworkSync requestAction for server-side execution.
 
+-- The server branch does not need NetworkSync: single player and a listen host run the
+-- handler directly whether or not the mod is installed. Only a pure client needs it as
+-- the transport. The handler result is returned: an explicit false is a refusal (the
+-- editor keeps its form open); nil counts as success, as in onAction.
 function WTNetworkSyncBridge.requestAction(args)
-    if WTNetworkSyncBridge.active and WTNetworkSyncBridge._ns ~= nil then
-        if g_currentMission ~= nil and g_currentMission:getIsServer() then
-            onAction(nil, args)
-            return true
+    if g_currentMission ~= nil and g_currentMission:getIsServer() then
+        -- pcall: before this, single player without NetworkSync never reached the
+        -- handlers, and the callers (key, list dialog, zone-leave penalty) do not guard.
+        local ok, result = pcall(onAction, nil, args)
+        if not ok then
+            wtLog("action failed: " .. tostring(result))
+            return false
         end
+        return result ~= false
+    end
+    if WTNetworkSyncBridge.active and WTNetworkSyncBridge._ns ~= nil then
         WTNetworkSyncBridge._ns:requestAction(WTNetworkSyncBridge.ACTION_ID, args)
         return true
     end
@@ -432,7 +445,8 @@ end
 
 -- =========================================================
 -- Public send helpers (replace WorkplaceMultiplayerEvent.send*)
--- Each returns true when NetworkSync handled it (caller skips own event).
+-- Each returns true when the action ran here (single player, host) or was sent through
+-- NetworkSync (pure client), and false when it was refused or there is no transport.
 -- =========================================================
 
 function WTNetworkSyncBridge.sendShiftStart(triggerId)
@@ -451,7 +465,8 @@ function WTNetworkSyncBridge.sendCreateTrigger(data)
         math.floor((g_currentMission and g_currentMission.time) or 0),
         math.floor(math.random() * 100000))
 
-    -- Optimistic local registration on client
+    -- Optimistic local registration on a client, before the send so a same-frame echo
+    -- finds it (registerTrigger replaces by id). Rolled back below when the send fails.
     if g_currentMission and not g_currentMission:getIsServer() then
         local sys = g_WorkplaceSystem
         if sys and sys.triggerManager then
@@ -474,7 +489,7 @@ function WTNetworkSyncBridge.sendCreateTrigger(data)
         end
     end
 
-    return WTNetworkSyncBridge.requestAction({
+    local sent = WTNetworkSyncBridge.requestAction({
         "create_trigger", clientId,
         data.workplaceName   or "Workplace",
         data.hourlyWage      or 500,
@@ -487,6 +502,15 @@ function WTNetworkSyncBridge.sendCreateTrigger(data)
         data.endShiftOnLeave ~= false,
         data.purpose         or "",
     })
+
+    if not sent and g_currentMission and not g_currentMission:getIsServer() then
+        local sys = g_WorkplaceSystem
+        if sys and sys.triggerManager then
+            pcall(function() sys.triggerManager:deregisterTrigger(clientId) end)
+        end
+    end
+
+    return sent
 end
 
 function WTNetworkSyncBridge.sendUpdateTrigger(triggerId, data)
@@ -533,7 +557,7 @@ function WTNetworkSyncBridge.register()
 
     local ns = (g_currentMission ~= nil and g_currentMission.networkSync) or g_networkSync
     if ns == nil then
-        wtLog("NetworkSync not detected; MP sync disabled (requires FS25_NetworkSync)")
+        wtLog("NetworkSync not detected; single player and host actions run locally, multiplayer client sync is off")
         return
     end
 

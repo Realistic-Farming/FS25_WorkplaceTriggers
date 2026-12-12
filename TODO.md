@@ -62,3 +62,13 @@
 - [x] An amount that floors to 0 returns before any payment. If addMoney raises after the balance already moved, the fallback does not pay a second time. An unknown farm id logs a warning.
 - [~] Owed: finance screen row and popup in game; a dedicated server with a joined client.
 - [ ] Gap: `updateFunds` does not exist in the FS25 engine source read; the last fallback is dead code, left alone to keep this PR to one item.
+
+## 2026-12-10: works without NetworkSync in single player and on a listen host (#44)
+
+- [x] `WTNetworkSyncBridge.requestAction` runs the handler on the server (single player and listen host) whether or not NetworkSync is active, and returns its result; only a pure client sends through NetworkSync. The server call is wrapped in pcall (an error returns false); `onAction` returns an explicit false when nothing ran (no system, bad args, unknown action, admin denial); `sendCreateTrigger` removes its optimistic client trigger again when the send fails.
+- [x] The "NetworkSync not detected" log line no longer says NetworkSync is required.
+- [x] `tools/test/lua/WT-44-no_networksync_need_test.lua` (45 rows) and `tools/test/mutate_wt44_no_networksync.py` (15 mutants).
+- [~] Owed: in game with no NetworkSync installed; a two-machine multiplayer run with NetworkSync.
+- [ ] A pure multiplayer client with no NetworkSync still has no transport (the old event class was removed). Not part of this item.
+- [ ] Follow-ups decided on #44: wage default and limit, flat and daily rules, game hours counted as they pass.
+- [ ] A pure client with no NetworkSync still gets no warning from the edit and delete dialogs (they ignore the result; only create checks it). Existing gap, not part of this item.

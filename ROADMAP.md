@@ -59,3 +59,12 @@
 - [x] A pay that floors to 0 (an amount under 1) is skipped instead of booking a 0 line.
 - [x] Tests: `WT-T5-pay-money-type_test.lua`, 26 rows, 11 fail on development. A 15-version mutation battery is all killed (one more version is equivalent and not counted).
 - [~] Not proved: the finance screen row, the popup and a dedicated-server client in game.
+
+## 2026-12-10: works without NetworkSync in single player and on a listen host (#44)
+
+- [x] In single player and on a listen host, a workplace can be created, edited, deleted and given a purpose, and a shift can be started and ended with the interact key, whether or not NetworkSync is installed. Before, with no NetworkSync the interact key did nothing and the editor showed "Save failed".
+- [x] With NetworkSync the behaviour is the same as before, with one change: a refused create on the server now returns false, so the editor keeps its form open.
+- [x] A multiplayer client with no NetworkSync still has no way to send; it now leaves no phantom workplace behind.
+- [x] 45 offline rows in `WT-44-no_networksync_need_test.lua` (18 fail on development), and a battery of 15 wrong versions that the rows all catch.
+- [~] Not proved: in game, and a two-machine multiplayer run.
+- The wage rules decided on #44 (default 20 an hour, limit of 100 an hour, minimum shift and one flat pay a day, full day rate, game hours counted as they pass) follow in their own PRs.
