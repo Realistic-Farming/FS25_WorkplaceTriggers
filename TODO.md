@@ -100,3 +100,9 @@
 ## Ledger path restores rotY (2026-12-11)
 - [x] One line in `applyState`, with a bar and a battery.
 - [ ] Not part of this change: an active shift is not saved through either path; the ledger block wins over the own file, so an edit made in a session without StateLedger is ignored later.
+
+## Flat paid day in the ledger block (2026-12-12)
+- [x] `buildState` writes `flatPay` (key and day per entry); `applyState` restores it into the shift tracker, skipping malformed entries.
+- [x] `tools/test/lua/WT-E1-flat_paid_day_ledger_test.lua` (24 rows) and `tools/test/mutate_wt_e1_flat_paid_day_ledger.py` (17 mutants).
+- [~] Owed: an in-game save and reload with StateLedger installed.
+- [ ] Not part of this change: the fixed time multiplier question (a maintainer decision).

@@ -11,7 +11,7 @@
 --   * StateLedger absent     -> nothing changes; FS25_WorkplaceTriggers.xml is primary
 --     as always.
 --
--- Only the trigger DEFINITIONS (+ the HUD layout) live here, mirroring exactly what
+-- Only the trigger DEFINITIONS (+ the HUD layout, + the Flat paid days) live here, mirroring exactly what
 -- WorkplaceSaveLoad writes. The mod SETTINGS do NOT go through StateLedger: they are
 -- SettingsHub's domain (WorkplaceSettingsHubBridge), matching the state-to-StateLedger
 -- / settings-to-SettingsHub split every ecosystem mod follows.
@@ -66,6 +66,17 @@ function WorkplaceStateLedgerBridge.buildState(sys)
             }
         end
     end
+    -- Flat pay already taken today (#44): without it a save and load on the same game day
+    -- opens a second pay. Twin of the flatPay entries WorkplaceSaveLoad writes.
+    local tracker = sys ~= nil and sys.shiftTracker or nil
+    if tracker ~= nil and type(tracker._flatPaidDay) == "table" then
+        local entries = {}
+        for k, day in pairs(tracker._flatPaidDay) do
+            entries[#entries + 1] = { key = k, day = day }
+        end
+        table.sort(entries, function(x, y) return tostring(x.key) < tostring(y.key) end)
+        out.flatPay = entries
+    end
     if sys ~= nil and sys.hud ~= nil then
         out.hudLayout = {
             posX      = sys.hud.posX,
@@ -105,6 +116,16 @@ function WorkplaceStateLedgerBridge.applyState(sys)
                 playerInside    = false,
             })
             count = count + 1
+        end
+    end
+
+    -- A block saved before this field existed has no flatPay: nothing to restore, no error.
+    local tracker = sys.shiftTracker
+    if type(data.flatPay) == "table" and tracker ~= nil and type(tracker._flatPaidDay) == "table" then
+        for _, e in ipairs(data.flatPay) do
+            if type(e) == "table" and e.key ~= nil and e.key ~= "" and tonumber(e.day) ~= nil then
+                tracker._flatPaidDay[e.key] = tonumber(e.day)
+            end
         end
     end
 
