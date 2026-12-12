@@ -51,11 +51,23 @@ function WorkplaceFinanceIntegration:addMoney(amount, workplaceName, farmId)
     -- passes the type to farm:changeBalance and queues the money-change popup), so the
     -- pay shows on the finance screen under "Other" and other mods that wrap addMoney
     -- see it. MoneyType.AI is the helper-wage EXPENSE line and must not take income.
+    local farmObj = g_farmManager and g_farmManager:getFarmById(farmId) or nil
+    if g_farmManager and farmObj == nil then
+        wtLog(string.format("WARNING: Could not pay $%d - unknown farmId=%s", amountInt, tostring(farmId)))
+        return
+    end
     if g_currentMission and g_currentMission.addMoney and MoneyType ~= nil and MoneyType.OTHER ~= nil
-        and g_farmManager and g_farmManager:getFarmById(farmId) ~= nil then
+        and farmObj ~= nil then
+        local before = farmObj.money
         local ok, err = pcall(function()
             g_currentMission:addMoney(amountInt, farmId, MoneyType.OTHER, true, true)
         end)
+        -- An error after the balance already moved (popup or another mod's wrapper) must
+        -- not pay a second time through the fallback.
+        if not ok and before ~= nil and farmObj.money ~= before then
+            wtLog("addMoney raised after the balance changed, not paying again: " .. tostring(err))
+            return
+        end
         if ok then
             wtLog(string.format("Paid $%d to farmId=%d from '%s' via addMoney", amountInt, farmId, label))
             return

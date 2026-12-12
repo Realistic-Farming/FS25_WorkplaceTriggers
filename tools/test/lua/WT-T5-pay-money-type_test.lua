@@ -11,7 +11,7 @@ local function setup(opts)
   opts = opts or {}
   local calls = { add = {}, change = {} }
   if opts.noOther then MoneyType = {} elseif opts.noMoneyType then MoneyType = nil else MoneyType = { OTHER = OTHER, AI = AI } end
-  local farm = { changeBalance = function(_, amount, mt) calls.change[#calls.change + 1] = { amount = amount, mt = mt } end }
+  local farm; farm = { money = 0, changeBalance = function(_, amount, mt) farm.money = farm.money + amount; calls.change[#calls.change + 1] = { amount = amount, mt = mt } end }
   local farms = { [1] = farm, [2] = farm }
   g_farmManager = { getFarmById = function(_, id) return farms[id] end }
   g_server = {}
@@ -19,6 +19,7 @@ local function setup(opts)
   if not opts.noAddMoney then
     function g_currentMission:addMoney(amount, farmId, moneyType, addChange, forceShow)
       if opts.addMoneyFails then error("boom") end
+      if opts.paysThenFails then farms[farmId].money = farms[farmId].money + amount; error("popup boom") end
       calls.add[#calls.add + 1] = { amount = amount, farmId = farmId, mt = moneyType, addChange = addChange, force = forceShow }
     end
   end
@@ -64,6 +65,12 @@ do
   fi:addMoney(200, "Mill", 1)
   T.eq("MoneyType without OTHER: no typeless addMoney call", #c.add, 0)
   T.eq("MoneyType without OTHER: changeBalance pays", #c.change, 1)
+end
+
+do
+  local fi, c = setup({ paysThenFails = true })
+  fi:addMoney(200, "Mill", 1)
+  T.eq("addMoney that pays then errors is not paid twice", #c.change, 0)
 end
 
 -- 3. server only and bad amounts
