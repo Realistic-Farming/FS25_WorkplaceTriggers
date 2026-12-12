@@ -57,5 +57,5 @@
 
 - [x] A shift payout goes through `g_currentMission:addMoney(amount, farmId, MoneyType.OTHER, true, true)` on the server, so the pay shows on the finance screen under Other, raises the money-change popup, and reaches other mods that wrap `addMoney`. Before, it called `farm:changeBalance(amount)` with no money type: the balance moved and no finance line did.
 - [x] A pay that floors to 0 (an amount under 1) is skipped instead of booking a 0 line.
-- [x] Tests: `WT-T5-pay-money-type_test.lua`, 25 rows, 10 fail on development. A 14-version mutation battery is all killed.
+- [x] Tests: `WT-T5-pay-money-type_test.lua`, 26 rows, 11 fail on development. A 15-version mutation battery is all killed (one more version is equivalent and not counted).
 - [~] Not proved: the finance screen row, the popup and a dedicated-server client in game.

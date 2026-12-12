@@ -59,6 +59,6 @@
 ## 2026-12-12: shift pay carries a money type (audit WT-T5)
 
 - [x] `WorkplaceFinanceIntegration:addMoney` pays with `g_currentMission:addMoney(..., MoneyType.OTHER, true, true)` (server only, as before). `MoneyType.OTHER` was chosen because the engine's `MoneyType.AI` is the helper-wage expense line (`wagePayment`) and the base game's own cash credits use `OTHER` (`FSBaseMission.lua`, `MoneyType.lua`). `farm:changeBalance(amount)` stays as the fallback when `addMoney`, `MoneyType` or `MoneyType.OTHER` is missing or `addMoney` errors; the old `updateFunds` path stays last.
-- [x] An amount that floors to 0 returns before any payment.
+- [x] An amount that floors to 0 returns before any payment. If addMoney raises after the balance already moved, the fallback does not pay a second time. An unknown farm id logs a warning.
 - [~] Owed: finance screen row and popup in game; a dedicated server with a joined client.
 - [ ] Gap: `updateFunds` does not exist in the FS25 engine source read; the last fallback is dead code, left alone to keep this PR to one item.
