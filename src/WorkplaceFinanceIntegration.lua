@@ -37,6 +37,7 @@ function WorkplaceFinanceIntegration:addMoney(amount, workplaceName, farmId)
     if not g_server then return end  -- payments are server-authoritative only
 
     local amountInt = math.floor(amount)
+    if amountInt <= 0 then return end  -- a fraction under 1 floors to 0: no zero-value finance line
     local label = workplaceName or "Workplace"
 
     -- Use caller-supplied farmId (set from the shift-start event which carries the
@@ -45,7 +46,26 @@ function WorkplaceFinanceIntegration:addMoney(amount, workplaceName, farmId)
         farmId = self:getPlayerFarmId()
     end
 
-    -- Method 1: direct farm balance (confirmed working FS25 path)
+    -- Method 1: g_currentMission:addMoney with MoneyType.OTHER (server only, checked
+    -- above). This is what the base game's own cash credits use (FSBaseMission:addMoney
+    -- passes the type to farm:changeBalance and queues the money-change popup), so the
+    -- pay shows on the finance screen under "Other" and other mods that wrap addMoney
+    -- see it. MoneyType.AI is the helper-wage EXPENSE line and must not take income.
+    if g_currentMission and g_currentMission.addMoney and MoneyType ~= nil and MoneyType.OTHER ~= nil
+        and g_farmManager and g_farmManager:getFarmById(farmId) ~= nil then
+        local ok, err = pcall(function()
+            g_currentMission:addMoney(amountInt, farmId, MoneyType.OTHER, true, true)
+        end)
+        if ok then
+            wtLog(string.format("Paid $%d to farmId=%d from '%s' via addMoney", amountInt, farmId, label))
+            return
+        else
+            wtLog("addMoney failed: " .. tostring(err))
+        end
+    end
+
+    -- Method 2: direct farm balance (fallback when addMoney or MoneyType is absent;
+    -- no finance line, no popup)
     if g_farmManager then
         local ok, err = pcall(function()
             local farm = g_farmManager:getFarmById(farmId)
@@ -61,7 +81,7 @@ function WorkplaceFinanceIntegration:addMoney(amount, workplaceName, farmId)
         end
     end
 
-    -- Method 2: updateFunds direct (SeasonalCropStress pattern)
+    -- Method 3: updateFunds direct (SeasonalCropStress pattern)
     if g_currentMission and g_currentMission.updateFunds then
         local ok, err = pcall(function()
             local reasonType = (FundsReasonType ~= nil and FundsReasonType.OTHER) or 0

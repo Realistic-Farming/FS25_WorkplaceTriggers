@@ -55,3 +55,10 @@
 - [x] `build.sh`: keeps the `.git` file out of the zip on both paths, and its Python fallback (taken when there is no `zip` command, as in Git Bash) names the zip `FS25_WorkplaceTriggers.zip` instead of after the folder, so `--deploy` copies the zip it just built rather than a missing or stale one.
 - [x] Built from a worktree (Python fallback; this machine's Git Bash has no `zip`) before and after this change: development wrote `bf-WorkplaceTriggers.zip`, named after the folder, with 45 entries, one of them the worktree `.git` file; this branch writes `FS25_WorkplaceTriggers.zip` with 44, exactly that file removed, every other entry byte-identical (CRC), nothing added. The `zip` command path gets the same `.git` exclusion but was not run here.
 - Build tooling only, no in-game check (TESTING row 576).
+
+## 2026-12-12: shift pay carries a money type (audit WT-T5)
+
+- [x] `WorkplaceFinanceIntegration:addMoney` pays with `g_currentMission:addMoney(..., MoneyType.OTHER, true, true)` (server only, as before). `MoneyType.OTHER` was chosen because the engine's `MoneyType.AI` is the helper-wage expense line (`wagePayment`) and the base game's own cash credits use `OTHER` (`FSBaseMission.lua`, `MoneyType.lua`). `farm:changeBalance(amount)` stays as the fallback when `addMoney`, `MoneyType` or `MoneyType.OTHER` is missing or `addMoney` errors; the old `updateFunds` path stays last.
+- [x] An amount that floors to 0 returns before any payment.
+- [~] Owed: finance screen row and popup in game; a dedicated server with a joined client.
+- [ ] Gap: `updateFunds` does not exist in the FS25 engine source read; the last fallback is dead code, left alone to keep this PR to one item.
