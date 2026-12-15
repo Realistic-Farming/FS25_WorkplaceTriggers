@@ -20,7 +20,7 @@ local WTEditDialog_mt = Class(WTEditDialog, MessageDialog)
 
 WTEditDialog.WAGE_STEPS   = {1, 10, 100}
 WTEditDialog.WAGE_MIN     = 0
-WTEditDialog.WAGE_MAX     = 99999
+-- The wage limit follows the pay schedule (100 an hour, per-hour equivalent per schedule). Decided on #44 (R-134).
 WTEditDialog.RADIUS_MIN   = 1
 WTEditDialog.RADIUS_MAX   = 300
 WTEditDialog.RADIUS_STEP  = 5
@@ -30,7 +30,7 @@ function WTEditDialog.new(target, custom_mt)
     self.system      = nil
     self.trigger     = nil    -- existing trigger being edited, or nil for new
     self.isNew       = false
-    self.wage        = 500
+    self.wage        = WorkplaceShiftTracker.DEFAULT_WAGE
     self.radius      = 4
     self.wageStep    = 10     -- current wage adjustment step
     self.paySchedule      = WorkplaceShiftTracker.PAY_HOURLY
@@ -58,7 +58,7 @@ function WTEditDialog:setData(system, trigger, isNew)
     if isNew or trigger == nil then
         -- Defaults for new trigger
         self.trigger        = nil
-        self.wage           = 500
+        self.wage           = WorkplaceShiftTracker.DEFAULT_WAGE
         self.radius         = 5
         self.wageStep       = 10
         self.paySchedule     = WorkplaceShiftTracker.PAY_HOURLY
@@ -68,7 +68,7 @@ function WTEditDialog:setData(system, trigger, isNew)
         self:snapToPlayer()
     else
         self.trigger     = trigger
-        self.wage        = trigger.hourlyWage    or 500
+        self.wage        = WorkplaceShiftTracker.clampWage(trigger.hourlyWage, trigger.paySchedule)
         self.radius      = trigger.triggerRadius or 5
         self.posX        = trigger.posX or 0
         self.posY        = trigger.posY or 0
@@ -269,18 +269,21 @@ end
 
 function WTEditDialog:onClickSchedHourly()
     self.paySchedule = WorkplaceShiftTracker.PAY_HOURLY
+    self.wage = WorkplaceShiftTracker.clampWage(self.wage, self.paySchedule)
     self:updateSchedDisplay()
     self:updateWageDisplay()
 end
 
 function WTEditDialog:onClickSchedFlat()
     self.paySchedule = WorkplaceShiftTracker.PAY_FLAT
+    self.wage = WorkplaceShiftTracker.clampWage(self.wage, self.paySchedule)
     self:updateSchedDisplay()
     self:updateWageDisplay()
 end
 
 function WTEditDialog:onClickSchedDaily()
     self.paySchedule = WorkplaceShiftTracker.PAY_DAILY
+    self.wage = WorkplaceShiftTracker.clampWage(self.wage, self.paySchedule)
     self:updateSchedDisplay()
     self:updateWageDisplay()
 end
@@ -382,7 +385,7 @@ function WTEditDialog:onClickWageDec()
 end
 
 function WTEditDialog:onClickWageInc()
-    self.wage = math.min(self.WAGE_MAX, self.wage + self.wageStep)
+    self.wage = math.min(WorkplaceShiftTracker.wageLimitForSchedule(self.paySchedule), self.wage + self.wageStep)
     self:updateWageDisplay()
 end
 

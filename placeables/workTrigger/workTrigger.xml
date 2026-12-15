@@ -72,7 +72,7 @@
     -->
     <workTriggerConfig
         defaultName="Workplace"
-        hourlyWage="500"
+        hourlyWage="20"
         triggerRadius="4.0"
     />
 

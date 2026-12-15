@@ -42,7 +42,7 @@ local function newNS()
 end
 
 local function trigger(id)
-  return { id = id, workplaceName = "Mill", hourlyWage = 500, triggerRadius = 4,
+  return { id = id, workplaceName = "Mill", hourlyWage = 100, triggerRadius = 4,
            posX = 0, posY = 0, posZ = 0, paySchedule = "hourly", timeMultiplier = 0,
            endShiftOnLeave = true, playerInside = true }
 end
@@ -60,7 +60,7 @@ do
   sys:onInteractPressed()
   T.ok("a3 second key ends the shift", not sys.shiftTracker:isShiftActiveForFarm(1))
   T.eq("a4 one payment", #money, 1)
-  T.eq("a5 one game hour pays 500", money[1] and money[1].amount, 500)
+  T.eq("a5 one game hour pays 100", money[1] and money[1].amount, 100)
   T.eq("a6 paid to farm 1", money[1] and money[1].farm, 1)
 end
 
@@ -93,7 +93,7 @@ do
   g_currentMission.time = 30000
   T.eq("p1 penalty end returns true", WTNetworkSyncBridge.sendShiftEnd(true), true)
   T.ok("p2 shift cleared", not sys.shiftTracker:isShiftActiveForFarm(1))
-  T.eq("p3 penalty pays 20 percent once", #money == 1 and money[1].amount, 100)
+  T.eq("p3 penalty pays 20 percent once", #money == 1 and money[1].amount, 20)
 end
 
 -- (c) with a NetworkSync handle: the server still runs directly, marks dirty, no send

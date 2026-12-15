@@ -56,7 +56,7 @@ function WorkerCostsIntegration:registerJob(trigger)
         if wcs.registerOffFarmJob then
             wcs:registerOffFarmJob(jobId, {
                 name       = trigger.workplaceName or "Workplace",
-                hourlyRate = trigger.hourlyWage    or 500,
+                hourlyRate = trigger.hourlyWage    or WorkplaceShiftTracker.DEFAULT_WAGE,
                 type       = "workplace_trigger",
             })
         end
