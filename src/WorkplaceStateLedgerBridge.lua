@@ -97,6 +97,7 @@ function WorkplaceStateLedgerBridge.applyState(sys)
                 posX            = t.posX or 0,
                 posY            = t.posY or 0,
                 posZ            = t.posZ or 0,
+                rotY            = t.rotY or 0,
                 paySchedule     = t.paySchedule or "hourly",
                 timeMultiplier  = t.timeMultiplier or 0,
                 endShiftOnLeave = t.endShiftOnLeave ~= false,

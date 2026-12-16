@@ -122,6 +122,19 @@ function WorkplaceSaveLoad:saveToXMLFile(missionInfo)
 
     xmlFile:setInt("workplaceTriggers.triggers#count", count)
 
+    -- Flat pay already taken today (#44: once per workplace per game day), so a save and load
+    -- on the same game day does not open a second pay.
+    local tracker = self.system.shiftTracker
+    if tracker and tracker._flatPaidDay then
+        local n = 0
+        for k, day in pairs(tracker._flatPaidDay) do
+            local fkey = string.format("workplaceTriggers.flatPay.entry(%d)", n)
+            xmlFile:setString(fkey .. "#key", k)
+            xmlFile:setInt(   fkey .. "#day", day)
+            n = n + 1
+        end
+    end
+
     local hud = self.system.hud
     if hud then
         xmlFile:setFloat("workplaceTriggers.hudLayout#posX",      hud.posX)
@@ -202,6 +215,18 @@ function WorkplaceSaveLoad:loadFromXMLFile(missionInfo)
     end
 
     wtLog(string.format("Loaded %d trigger configs", i))
+
+    local tracker = self.system.shiftTracker
+    if tracker and tracker._flatPaidDay then
+        local n = 0
+        while true do
+            local fkey = string.format("workplaceTriggers.flatPay.entry(%d)", n)
+            local k = xmlFile:getString(fkey .. "#key", nil)
+            if k == nil or k == "" then break end
+            tracker._flatPaidDay[k] = xmlFile:getInt(fkey .. "#day", 0)
+            n = n + 1
+        end
+    end
 
     local hudPosX      = xmlFile:getFloat("workplaceTriggers.hudLayout#posX",      nil)
     local hudPosY      = xmlFile:getFloat("workplaceTriggers.hudLayout#posY",      nil)
