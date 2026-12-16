@@ -289,7 +289,7 @@ function WorkplaceSaveLoad:applyPendingRestore(trigger)
     local pending = self.pendingRestores[tostring(trigger.id)]
     if pending then
         trigger.workplaceName = pending.workplaceName
-        trigger.hourlyWage    = WorkplaceShiftTracker.clampWage(pending.hourlyWage)
+        trigger.hourlyWage    = WorkplaceShiftTracker.clampWage(pending.hourlyWage, pending.paySchedule)
         trigger.triggerRadius = pending.triggerRadius or trigger.triggerRadius
         trigger.paySchedule   = pending.paySchedule or "hourly"
         self.pendingRestores[tostring(trigger.id)] = nil
