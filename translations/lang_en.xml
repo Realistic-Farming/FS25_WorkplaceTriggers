@@ -42,7 +42,7 @@
         <text name="wt_sched_flat"     text="Flat Rate"/>
         <text name="wt_sched_daily"    text="Daily"/>
         <text name="wt_sched_hint_hourly" text="Earns wage x hours worked"/>
-        <text name="wt_sched_hint_flat"   text="Fixed payout at end of shift"/>
+        <text name="wt_sched_hint_flat"   text="Fixed payout after 4 game hours, once a day"/>
         <text name="wt_sched_hint_daily"  text="Earns wage x in-game days worked"/>
         <text name="wt_time_hint_x1"   text="Wage per real hour (ignores game speed)"/>
         <text name="wt_time_hint_x3"   text="Wage at 3x real-time rate"/>

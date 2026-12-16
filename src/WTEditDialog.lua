@@ -200,7 +200,7 @@ end
 -- =========================================================
 local function getSchedHint(sched)
     if sched == WorkplaceShiftTracker.PAY_FLAT then
-        return g_i18n:getText("wt_sched_hint_flat")   or "Fixed payout at end of shift"
+        return g_i18n:getText("wt_sched_hint_flat")   or "Fixed payout after 4 game hours, once a day"
     elseif sched == WorkplaceShiftTracker.PAY_DAILY then
         return g_i18n:getText("wt_sched_hint_daily")  or "Earns wage x in-game days worked"
     end
