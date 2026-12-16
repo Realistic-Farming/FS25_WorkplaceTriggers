@@ -79,11 +79,11 @@ function WorkplaceTriggerManager:registerTrigger(triggerData)
     -- save, the placeable, the state ledger, a client copy) passes here.
     triggerData.paySchedule    = WorkplaceShiftTracker.clampPaySchedule(triggerData.paySchedule)
     triggerData.timeMultiplier = WorkplaceShiftTracker.clampTimeMultiplier(triggerData.timeMultiplier)
-    local clamped = WorkplaceShiftTracker.clampWage(triggerData.hourlyWage)
+    local clamped = WorkplaceShiftTracker.clampWage(triggerData.hourlyWage, triggerData.paySchedule)
     if clamped ~= triggerData.hourlyWage then
         wtLog(string.format("Wage of '%s' changed from %s to %d (limit %d)",
             tostring(triggerData.workplaceName), tostring(triggerData.hourlyWage), clamped,
-            WorkplaceShiftTracker.WAGE_MAX))
+            WorkplaceShiftTracker.wageLimitForSchedule(triggerData.paySchedule)))
         triggerData.hourlyWage = clamped
     end
 

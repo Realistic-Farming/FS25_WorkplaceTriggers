@@ -22,26 +22,39 @@ WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- the full day rate for a normal 
 -- multiplier of the workplace (x1, x3, x5, x10). A change of the time scale later in the shift,
 -- or at clock-out, does not re-rate the hours already worked. Game hours only, never a wall clock.
 
--- Wage rules decided on #44 (sasha-rf, 2026-12-10): a new workplace pays 20 an hour, and the
--- editor and the server limit the wage to 100 an hour. The issue asks for "100 an hour, or the
--- same for each shift", so the one limit of 100 applies to the stored number for every pay
--- schedule: a wage per hour (Hourly), a pay per shift (Flat), a rate per day (Daily).
+-- Wage rules decided on #44 (R-124, R-134): a new workplace pays 20 an hour, and the editor
+-- and the server limit the wage to 100 an hour. The stored number is capped at its per-hour
+-- equivalent for its pay schedule: Hourly at 100, Flat at 100 times the 4 game hours of its
+-- minimum shift, Daily at 100 times the about 8 game hours of a normal shift.
 WorkplaceShiftTracker.DEFAULT_WAGE = 20
 WorkplaceShiftTracker.WAGE_MAX     = 100
+WorkplaceShiftTracker.FLAT_CAP_HOURS  = 4
+WorkplaceShiftTracker.DAILY_CAP_HOURS = 8
 
 -- A normal shift is about 8 game hours (the decision on #44 gives "about 8 game hours"; no
 -- measured source). Daily pays the full day rate for it.
 WorkplaceShiftTracker.NORMAL_SHIFT_HOURS = 8
 
--- Returns a whole wage between 0 and the limit. nil, NaN and text give the default wage; a
--- negative number gives 0; infinity gives the limit.
-function WorkplaceShiftTracker.clampWage(wage)
+function WorkplaceShiftTracker.wageLimitForSchedule(schedule)
+    if schedule == WorkplaceShiftTracker.PAY_FLAT then
+        return WorkplaceShiftTracker.WAGE_MAX * WorkplaceShiftTracker.FLAT_CAP_HOURS
+    end
+    if schedule == WorkplaceShiftTracker.PAY_DAILY then
+        return WorkplaceShiftTracker.WAGE_MAX * WorkplaceShiftTracker.DAILY_CAP_HOURS
+    end
+    return WorkplaceShiftTracker.WAGE_MAX
+end
+
+-- Returns a whole wage between 0 and the schedule limit. nil, NaN and text give the default
+-- wage; a negative number gives 0; infinity gives the limit.
+function WorkplaceShiftTracker.clampWage(wage, schedule)
     local n = tonumber(wage)
     if n == nil or n ~= n then
         return WorkplaceShiftTracker.DEFAULT_WAGE
     end
     if n < 0 then return 0 end
-    if n > WorkplaceShiftTracker.WAGE_MAX then return WorkplaceShiftTracker.WAGE_MAX end
+    local limit = WorkplaceShiftTracker.wageLimitForSchedule(schedule)
+    if n > limit then return limit end
     return math.floor(n)
 end
 
@@ -135,7 +148,7 @@ function WorkplaceShiftTracker:startShiftForFarm(farmId, trigger)
     self._farmShifts[fid] = {
         triggerId      = trigger.id,
         workplaceName  = trigger.workplaceName  or "Workplace",
-        hourlyWage     = WorkplaceShiftTracker.clampWage(trigger.hourlyWage),
+        hourlyWage     = WorkplaceShiftTracker.clampWage(trigger.hourlyWage, trigger.paySchedule),
         paySchedule    = trigger.paySchedule    or WorkplaceShiftTracker.PAY_HOURLY,
         timeMultiplier = trigger.timeMultiplier or 0,
         shiftStartTime = self:getCurrentMissionTime(),
@@ -309,7 +322,7 @@ function WorkplaceShiftTracker:startShift(trigger, silentStart)
     self.activeTriggerId     = trigger.id
     self.activeWorkplaceName = trigger.workplaceName or "Workplace"
     self.activePaySchedule   = trigger.paySchedule or WorkplaceShiftTracker.PAY_HOURLY
-    self.activeHourlyWage    = WorkplaceShiftTracker.clampWage(trigger.hourlyWage)
+    self.activeHourlyWage    = WorkplaceShiftTracker.clampWage(trigger.hourlyWage, trigger.paySchedule)
     self.activeTimeMultiplier = trigger.timeMultiplier or 0
     self.shiftStartTime      = self:getCurrentMissionTime()
     self.shiftElapsedMs      = 0
