@@ -1,5 +1,5 @@
 -- WT-44 wage rules, part 1: the default wage is 20 an hour, and the editor and the server limit
--- the wage to 100 an hour (decided by sasha-rf on #44, 2026-12-10).
+-- the wage to 100 an hour (decided on issue #44, R-124; cap reading R-134).
 --!load: src/WorkplaceShiftTracker.lua, src/WorkplaceTriggerManager.lua, src/WorkplaceSystem.lua, src/integrations/WTNetworkSyncBridge.lua, src/WorkplaceSaveLoad.lua, src/WTEditDialog.lua
 -- The bar goes through the real entries: the bridge (what the editor sends and what a client
 -- sends to the server), the save file load and save, the interact key that pays a shift, and the
@@ -61,9 +61,11 @@ do
   T.eq("a10 infinity is limited to 100", select(2, created(math.huge, "hourly")), 100)
   T.eq("a11 a fraction is cut to a whole number", select(2, created(55.7, "hourly")), 55)
   T.eq("a12 a flat rate of 100 is allowed", select(2, created(100, "flat")), 100)
-  T.eq("a13 a flat rate of 101 is limited to 100", select(2, created(101, "flat")), 100)
-  T.eq("a14 a daily rate of 10000 is limited to 100", select(2, created(10000, "daily")), 100)
-  T.eq("a15 a flat rate of 500 is limited to 100", select(2, created(500, "flat")), 100)
+  T.eq("a13 a flat rate of 101 is allowed (per-hour equivalent cap)", select(2, created(101, "flat")), 101)
+  T.eq("a14 a daily rate of 10000 is limited to its per-hour equivalent 800", select(2, created(10000, "daily")), 800)
+  T.eq("a15 a flat rate of 500 is limited to its per-hour equivalent 400", select(2, created(500, "flat")), 400)
+  T.eq("a17 a flat rate of 400 is allowed", select(2, created(400, "flat")), 400)
+  T.eq("a18 a daily rate of 800 is allowed", select(2, created(800, "daily")), 800)
   T.eq("a16 the create still returns true", (created(300, "hourly")), true)
 end
 
@@ -76,7 +78,7 @@ do
   WTNetworkSyncBridge.sendUpdateTrigger(id, { workplaceName = "W", hourlyWage = 5000, paySchedule = "hourly" })
   T.eq("b1 update to 5000 an hour is limited to 100", t.hourlyWage, 100)
   WTNetworkSyncBridge.sendUpdateTrigger(id, { workplaceName = "W", hourlyWage = 500, paySchedule = "flat" })
-  T.eq("b2 update to a flat rate of 500 is limited to 100", t.hourlyWage, 100)
+  T.eq("b2 update to a flat rate of 500 is limited to its per-hour equivalent 400", t.hourlyWage, 400)
   WTNetworkSyncBridge.sendUpdateTrigger(id, { workplaceName = "W", hourlyWage = nil, paySchedule = "hourly" })
   T.eq("b3 changing the schedule back to hourly keeps the limited 100", t.hourlyWage, 100)
   WTNetworkSyncBridge.sendUpdateTrigger(id, { workplaceName = "W", hourlyWage = 30, paySchedule = "hourly" })
@@ -104,7 +106,7 @@ do
   T.eq("c4 the host slot wage is limited to 100", sys.shiftTracker.activeHourlyWage, 100)
   sys.shiftTracker.activeTriggerId = nil
   sys.shiftTracker:startShift({ id = "t3", workplaceName = "F", hourlyWage = 5000, paySchedule = "flat" }, true)
-  T.eq("c5 the host slot flat rate is limited to 100", sys.shiftTracker.activeHourlyWage, 100)
+  T.eq("c5 the host slot flat rate is limited to its per-hour equivalent 400", sys.shiftTracker.activeHourlyWage, 400)
 end
 
 -- (d) the default wage: a workplace made with no wage pays 20 an hour
@@ -149,10 +151,10 @@ do
   T.eq("e1 saved 500 an hour loads as 100", tm:getTriggerById("old500").hourlyWage, 100)
   T.eq("e2 saved 100 stays 100", tm:getTriggerById("old100").hourlyWage, 100)
   T.eq("e3 saved 20 stays 20", tm:getTriggerById("old20").hourlyWage, 20)
-  T.eq("e4 saved flat 1000 loads as 100", tm:getTriggerById("oldflat1000").hourlyWage, 100)
-  T.eq("e5 saved flat 500 loads as 100", tm:getTriggerById("oldflat500").hourlyWage, 100)
+  T.eq("e4 saved flat 1000 loads as 400", tm:getTriggerById("oldflat1000").hourlyWage, 400)
+  T.eq("e5 saved flat 500 loads as 400", tm:getTriggerById("oldflat500").hourlyWage, 400)
   T.eq("e6 a file with no wage loads the default 20", tm:getTriggerById("nowage").hourlyWage, 20)
-  T.eq("e7 saved daily 99999 loads as 100", tm:getTriggerById("oldhuge").hourlyWage, 100)
+  T.eq("e7 saved daily 99999 loads as 800", tm:getTriggerById("oldhuge").hourlyWage, 800)
   T.eq("e8 all seven loaded", #tm:getAllTriggers(), 7)
   sl:saveToXMLFile({ savegameDirectory = "/save" })
   T.eq("e9 the next save writes 100 for the old 500", store["workplaceTriggers.triggers.trigger(0).hourlyWage"] or store["workplaceTriggers.triggers.trigger(0)#hourlyWage"], 100)
@@ -160,7 +162,7 @@ do
   local sl2 = WorkplaceSaveLoad.new(sys2); sl2:initialize()
   sl2:loadFromXMLFile({ savegameDirectory = "/save" })
   T.eq("e10 save and load again keeps 100", sys2.triggerManager:getTriggerById("old500").hourlyWage, 100)
-  T.eq("e11 save and load again keeps flat at 100", sys2.triggerManager:getTriggerById("oldflat500").hourlyWage, 100)
+  T.eq("e11 save and load again keeps flat at 400", sys2.triggerManager:getTriggerById("oldflat500").hourlyWage, 400)
   -- a placeable restore that arrives after the load
   sl2:storePendingRestore("late", "Late", 700, 4, 0, 0, 0, "hourly")
   local late = { id = "late", hourlyWage = 20, triggerRadius = 4 }
@@ -181,12 +183,12 @@ do
   T.eq("f3 the plus button stops at 100", d.wage, 100)
   d:onClickSchedFlat()
   for _ = 1, 20 do d:onClickWageInc() end
-  T.eq("f4 a flat rate also stops at 100", d.wage, 100)
+  T.eq("f4 a flat rate stops at its per-hour equivalent 400", d.wage, 400)
   d:onClickSchedDaily()
-  d.wageStep = 10
-  d:onClickWageInc()
-  T.eq("f6 a daily rate also stops at 100", d.wage, 100)
+  for _ = 1, 20 do d:onClickWageInc() end
+  T.eq("f6 a daily rate stops at its per-hour equivalent 800", d.wage, 800)
   d:onClickSchedHourly()
+  T.eq("f6b switching back to hourly clamps the wage to 100", d.wage, 100)
   d.wage = 0; d:onClickWageDec()
   T.eq("f7 the minus button stops at 0", d.wage, 0)
   -- editing a workplace saved with 500 an hour shows 100
