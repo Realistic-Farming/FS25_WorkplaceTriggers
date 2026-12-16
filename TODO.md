@@ -56,6 +56,13 @@
 - [x] Built from a worktree (Python fallback; this machine's Git Bash has no `zip`) before and after this change: development wrote `bf-WorkplaceTriggers.zip`, named after the folder, with 45 entries, one of them the worktree `.git` file; this branch writes `FS25_WorkplaceTriggers.zip` with 44, exactly that file removed, every other entry byte-identical (CRC), nothing added. The `zip` command path gets the same `.git` exclusion but was not run here.
 - Build tooling only, no in-game check (TESTING row 576).
 
+## 2026-12-12: shift pay carries a money type (audit WT-T5)
+
+- [x] `WorkplaceFinanceIntegration:addMoney` pays with `g_currentMission:addMoney(..., MoneyType.OTHER, true, true)` (server only, as before). `MoneyType.OTHER` was chosen because the engine's `MoneyType.AI` is the helper-wage expense line (`wagePayment`) and the base game's own cash credits use `OTHER` (`FSBaseMission.lua`, `MoneyType.lua`). `farm:changeBalance(amount)` stays as the fallback when `addMoney`, `MoneyType` or `MoneyType.OTHER` is missing or `addMoney` errors; the old `updateFunds` path stays last.
+- [x] An amount that floors to 0 returns before any payment. If addMoney raises after the balance already moved, the fallback does not pay a second time. An unknown farm id logs a warning.
+- [~] Owed: finance screen row and popup in game; a dedicated server with a joined client.
+- [ ] Gap: `updateFunds` does not exist in the FS25 engine source read; the last fallback is dead code, left alone to keep this PR to one item.
+
 ## 2026-12-10: works without NetworkSync in single player and on a listen host (#44)
 
 - [x] `WTNetworkSyncBridge.requestAction` runs the handler on the server (single player and listen host) whether or not NetworkSync is active, and returns its result; only a pure client sends through NetworkSync. The server call is wrapped in pcall (an error returns false); `onAction` returns an explicit false when nothing ran (no system, bad args, unknown action, admin denial); `sendCreateTrigger` removes its optimistic client trigger again when the send fails.

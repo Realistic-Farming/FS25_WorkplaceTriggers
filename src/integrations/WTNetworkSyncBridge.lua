@@ -470,7 +470,7 @@ onUpdateTrigger = function(sys, userId, args)
     trigger.triggerRadius   = args[5] or trigger.triggerRadius
     trigger.paySchedule     = WorkplaceShiftTracker.clampPaySchedule(args[6] or trigger.paySchedule)
     -- The server limit on the wage (#44), for the schedule the workplace has after this update.
-    trigger.hourlyWage      = WorkplaceShiftTracker.clampWage(args[4] or trigger.hourlyWage)
+    trigger.hourlyWage      = WorkplaceShiftTracker.clampWage(args[4] or trigger.hourlyWage, trigger.paySchedule)
     trigger.timeMultiplier  = WorkplaceShiftTracker.clampTimeMultiplier(args[7] or trigger.timeMultiplier)
     trigger.endShiftOnLeave = args[8] ~= false
 
