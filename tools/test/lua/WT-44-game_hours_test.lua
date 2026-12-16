@@ -1,6 +1,6 @@
 -- WT-44 wage rules, part 3: game hours are counted as they pass, at the time scale of that
 -- moment (not the scale at pay-out), and Daily pays the full day rate for a normal shift of 8 game
--- hours (decided by sasha-rf on #44, 2026-12-10). Game hours only, never a wall clock.
+-- hours (decided on #44, R-124/R-159). Game hours only, never a wall clock.
 --!load: src/WorkplaceShiftTracker.lua, src/WorkplaceTriggerManager.lua, src/WorkplaceSystem.lua, src/integrations/WTNetworkSyncBridge.lua
 -- The bar goes through the real entries: WorkplaceSystem:update (the per-frame call), the interact
 -- key (WorkplaceSystem:onInteractPressed) and the penalty end. Frames are given in real ms;
