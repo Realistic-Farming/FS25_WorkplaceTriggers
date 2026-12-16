@@ -40,6 +40,10 @@ Client presses E again (or zone-leave timer expires)
 
 `SHIFT_CONFIRM` is the **only** place client HUDs update. The `triggerId == ""` sentinel distinguishes a shift-end confirm from a shift-start confirm; using `earnings == 0` as the sentinel was a historical bug (a shift stopped in under a second pays $0 and would be misread as a start).
 
+## Shift state on clients (NetworkSync)
+
+The state snapshot lists the running shift of each farm (`farmId, triggerId, gameHours`) after the wage multiplier. A client mirrors the shift of its own farm into its single shift slot (HUD, interact key, zone-leave check) and counts hours from the server's value; it pays nothing. A snapshot with no shift for the farm clears the copy. After a client sends a shift end, a snapshot that still lists the shift is ignored until one without it arrives.
+
 ## Farm ID Routing
 
 When a dedicated-server client sends `TYPE_SHIFT_START` it includes its `farmId` (from `g_currentMission:getFarmId()`). The server stores this in `shiftTracker.activeFarmId` so that payout targets the right farm when the shift ends. In SP/listen-server the host's farm ID is used directly.

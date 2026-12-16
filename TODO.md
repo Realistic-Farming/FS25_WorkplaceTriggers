@@ -83,3 +83,33 @@
 - [x] `tools/test/lua/WT-44-wage_limit_test.lua` and `tools/test/mutate_wt44_wage_limit.py` (22 mutants). The `WT-44-no_networksync_need_test.lua` rows now use a 100 an hour wage (500 is no longer allowed).
 - [ ] The other language files still describe the old range and default 500 in their help text.
 - [ ] The Wage Multiplier (0.1 to 5.0 in `WorkplaceSettings.lua`) can raise the pay above the limit; the decision does not say whether it should.
+
+## 2026-12-10: Flat pay needs a 4 game hour shift and pays once per workplace per game day (#44)
+
+- [x] `WorkplaceShiftTracker`: `FLAT_MIN_SHIFT_HOURS = 4`, `getFlatEarnings`, `isFlatPaidToday`, `markFlatPaid` (key "farmId:triggerId", value the game day from `environment.currentMonotonicDay`; entries of earlier days are dropped when a new one is written). Used by the per-farm slot, the host slot, and both penalty ends.
+- [x] The host-slot clear after the per-farm pay reports what the per-farm path paid (`_lastFarmPaid`), so the host HUD does not show 0 after the day was used.
+- [x] `WorkplaceSaveLoad`: the paid days are saved and loaded (`workplaceTriggers.flatPay.entry`).
+- [x] `tools/test/lua/WT-44-flat_min_shift_test.lua` (52 rows) and `tools/test/mutate_wt44_flat_min_shift.py` (20 mutants).
+- [ ] Two farms at one workplace: one pay per farm per day (the decision does not say). Ask if the maintainers want one pay per workplace in all.
+- [ ] The Flat hours still use the time scale at clock-out until the "count game hours as they pass" PR lands.
+
+## 2026-12-10: game hours counted as they pass; Daily pays the full day rate for 8 game hours (#44)
+
+- [x] `WorkplaceShiftTracker:update` calls `countGameHours(dtSec)` first; every per-farm shift and the host-slot shift adds `dtSec x scale / 3600` game hours per frame. `gameHoursInFrame` uses the workplace's fixed multiplier when it has one, else `getMissionTimeScale()` (now `g_currentMission:getEffectiveTimeScale()` first, then `missionInfo.timeScale`, then 120).
+- [x] Hours are no longer derived from `g_currentMission.time` at clock-out (`shiftStartTime` is still stored but no longer read for hours).
+- [x] Daily: wage x hours / `NORMAL_SHIFT_HOURS` (8) instead of hours / 24.
+- [x] `tools/test/lua/WT-44-game_hours_test.lua` (34 rows) and `tools/test/mutate_wt44_game_hours.py` (20 mutants). The earlier WT-44 bars move the clock with a small `advanceTo` helper that counts the frame.
+- [ ] Open number: "about 8 game hours" is 8 here. Not from a measured source; it is the figure in the decision and in the audit table (a day rate is the full rate for about 8 hours).
+- [ ] Not decided: what a Daily shift shorter or longer than 8 hours pays (in proportion here), and any once-a-day limit for Daily.
+- [ ] To check in game: what `getEffectiveTimeScale` returns while the game is paused.
+- [ ] The other language files still describe the old Daily rule and the old wage range.
+
+## Ledger path restores rotY (2026-12-11)
+- [x] One line in `applyState`, with a bar and a battery.
+- [ ] Not part of this change: an active shift is not saved through either path; the ledger block wins over the own file, so an edit made in a session without StateLedger is ignored later.
+
+## A client sees its own shift (2026-12-12)
+- [x] `buildStateArray` appends `shiftCount` and, per farm, `farmId, triggerId, gameHours` after the wage multiplier; `applyStateArray` reads them on a client (`applyShiftList`) and mirrors the local farm's shift.
+- [x] `sendShiftEnd` on a client sets `_endPending`, so a stale snapshot does not restart the shift; a snapshot without the farm's shift clears it.
+- [x] The end request expires after 10 s so a refused request cannot freeze the mirror; a cut-off list is ignored, not read as no shift.
+- [ ] Not part of this change: the penalty message of an abandoned shift is not shown on a client (the clear uses the normal end text); a client that joins in the middle of a shift gets the "shift started" notice once.

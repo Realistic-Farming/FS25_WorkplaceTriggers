@@ -36,8 +36,11 @@ end
 -- =========================================================
 -- State serialization (server -> client full snapshot)
 -- =========================================================
--- Flat array: [triggerCount, ...per trigger fields..., wageMultiplier]
+-- Flat array: [triggerCount, ...per trigger fields..., wageMultiplier,
+--              shiftCount, ...per shift: farmId, triggerId, gameHours]
 -- Schema v2.  13 fields per trigger (added purpose, appended after playerInside).
+-- The shift list (WT-T2) is appended after the wage multiplier, so a reader that stops
+-- at the wage multiplier still reads the rest of the array as before.
 local function buildStateArray()
     local arr = {}
     local sys = g_WorkplaceSystem
@@ -64,7 +67,112 @@ local function buildStateArray()
     local s = sys and sys.settings
     arr[#arr + 1] = s and s.wageMultiplier or 1.0
 
+    -- Running shifts, one per farm (server table). A client has no other way to learn that
+    -- its own farm is on a shift: the per-farm table exists on the server only.
+    local farmIds = {}
+    local shifts = (sys and sys.shiftTracker and sys.shiftTracker._farmShifts) or {}
+    for farmId in pairs(shifts) do farmIds[#farmIds + 1] = farmId end
+    table.sort(farmIds)
+    arr[#arr + 1] = #farmIds
+    for _, farmId in ipairs(farmIds) do
+        local entry = shifts[farmId]
+        arr[#arr + 1] = farmId
+        arr[#arr + 1] = tostring(entry.triggerId or "")
+        arr[#arr + 1] = entry.gameHours or 0
+    end
+
     return arr
+end
+
+-- A client sent a shift end and has not seen the answer yet: a snapshot that was already
+-- on its way must not start the shift again.
+WTNetworkSyncBridge._endPending = false
+WTNetworkSyncBridge._endPendingAt = 0
+-- A refused or lost end request must not freeze the mirror: after this many ms the flag no
+-- longer counts. A snapshot is on its way within a second or two of the server's answer.
+WTNetworkSyncBridge.END_PENDING_MS = 10000
+
+local function endIsPending()
+    if not WTNetworkSyncBridge._endPending then return false end
+    local now = (g_currentMission and g_currentMission.time) or 0
+    if now - (WTNetworkSyncBridge._endPendingAt or 0) > WTNetworkSyncBridge.END_PENDING_MS then
+        WTNetworkSyncBridge._endPending = false
+        return false
+    end
+    return true
+end
+
+-- Client side of the shift list: the running shift of the local farm is mirrored into the
+-- single slot that the HUD, the interact key and the zone check read. Nothing is paid here:
+-- the server pays when it ends the shift.
+-- `shifts` is a list of { farmId, triggerId, gameHours } or nil when the sender is an older
+-- build that wrote no list (then nothing changes).
+local function applyShiftList(sys, shifts)
+    if shifts == nil then return end
+    if g_currentMission == nil or g_currentMission:getIsServer() then return end
+    local tracker = sys.shiftTracker
+    if tracker == nil then return end
+
+    -- The same expression the send helpers use, so the farm that started the shift on the
+    -- server is the farm that is matched here.
+    local localFarmId = (g_currentMission:getFarmId()) or 1
+    local mine
+    for _, sh in ipairs(shifts) do
+        if sh.farmId == localFarmId then mine = sh end
+    end
+
+    if mine == nil then
+        WTNetworkSyncBridge._endPending = false
+        if tracker:isShiftActive() then
+            wtLog("shift of farm " .. tostring(localFarmId) .. " is over on the server; clearing the local copy")
+            tracker:endShift(true)
+        elseif tracker.activeWorkplaceName ~= nil then
+            -- The zone-leave path cleared only the id before it sent the end: reset the rest.
+            tracker.activeWorkplaceName = nil
+            tracker.activeHourlyWage    = 0
+            tracker.activePaySchedule   = WorkplaceShiftTracker.PAY_HOURLY
+            tracker.activeTimeMultiplier = 0
+            tracker.activeFarmId        = 1
+            tracker.shiftStartTime      = nil
+            tracker.shiftGameHours      = 0
+            tracker.shiftOwnerIsLocal   = true
+        end
+        return
+    end
+
+    if endIsPending() then return end
+
+    local trigger = sys.triggerManager and sys.triggerManager:getTriggerById(mine.triggerId)
+    if trigger == nil then return end
+
+    if tracker:isShiftActive() and tostring(tracker.activeTriggerId) ~= tostring(mine.triggerId) then
+        tracker:endShift(true)
+    end
+    if not tracker:isShiftActive() then
+        tracker:startShift(trigger)
+        tracker.activeFarmId = mine.farmId
+    end
+    tracker.shiftOwnerIsLocal = true
+    tracker.shiftGameHours = mine.gameHours or 0
+end
+
+-- Reads the shift list that starts at arr[i]; nil when the array has none.
+local function readShiftList(arr, i)
+    local count = tonumber(arr[i])
+    if count == nil then return nil end
+    local shifts = {}
+    i = i + 1
+    for _ = 1, count do
+        -- A cut-off list is not "no shift": do not apply it.
+        if arr[i] == nil or arr[i + 1] == nil or arr[i + 2] == nil then return nil end
+        shifts[#shifts + 1] = {
+            farmId    = tonumber(arr[i]),
+            triggerId = tostring(arr[i + 1] or ""),
+            gameHours = tonumber(arr[i + 2]) or 0,
+        }
+        i = i + 3
+    end
+    return shifts
 end
 
 -- =========================================================
@@ -97,6 +205,7 @@ local function applyStateArray(arr)
         if sys.settings then
             sys.settings.wageMultiplier = tonumber(arr[i]) or sys.settings.wageMultiplier or 1.0
         end
+        applyShiftList(sys, readShiftList(arr, i + 1))
         return
     end
 
@@ -133,6 +242,8 @@ local function applyStateArray(arr)
     if sys.settings then
         sys.settings.wageMultiplier = tonumber(arr[i]) or 1.0
     end
+
+    applyShiftList(sys, readShiftList(arr, i + 1))
 
     wtLog(string.format("Applied %d trigger(s) from NetworkSync", count))
 end
@@ -456,6 +567,10 @@ function WTNetworkSyncBridge.sendShiftStart(triggerId)
 end
 
 function WTNetworkSyncBridge.sendShiftEnd(isPenalty)
+    if g_currentMission ~= nil and not g_currentMission:getIsServer() then
+        WTNetworkSyncBridge._endPending = true
+        WTNetworkSyncBridge._endPendingAt = g_currentMission.time or 0
+    end
     local farmId = (g_currentMission and g_currentMission:getFarmId()) or 1
     return WTNetworkSyncBridge.requestAction({ "shift_end", farmId, isPenalty == true })
 end
@@ -555,6 +670,7 @@ function WTNetworkSyncBridge.register()
     WTNetworkSyncBridge.active      = false
     WTNetworkSyncBridge.stateActive = false
     WTNetworkSyncBridge._ns         = nil
+    WTNetworkSyncBridge._endPending = false
 
     local ns = (g_currentMission ~= nil and g_currentMission.networkSync) or g_networkSync
     if ns == nil then
