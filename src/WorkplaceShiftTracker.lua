@@ -53,7 +53,7 @@ function WorkplaceShiftTracker.clampWage(wage, schedule)
     return math.floor(n)
 end
 
--- Flat pay rules decided on #44 (sasha-rf, 2026-12-10): a Flat shift pays only after a minimum
+-- Flat pay rules decided on #44 (R-124, readings R-158): a Flat shift pays only after a minimum
 -- shift of 4 game hours, and only once per workplace per game day.
 WorkplaceShiftTracker.FLAT_MIN_SHIFT_HOURS = 4
 
