@@ -1,5 +1,5 @@
 -- WT-44 wage rules, part 2: a Flat shift pays only after a minimum shift of 4 game hours, and
--- once per workplace per game day (decided by sasha-rf on #44, 2026-12-10).
+-- once per workplace per game day (decided on #44, R-124; readings R-158).
 --!load: src/WorkplaceShiftTracker.lua, src/WorkplaceTriggerManager.lua, src/WorkplaceSystem.lua, src/integrations/WTNetworkSyncBridge.lua, src/WorkplaceSaveLoad.lua
 -- The bar goes through the real entries: WorkplaceSystem:onInteractPressed (the interact key,
 -- which starts and ends the shift through the bridge), the penalty end (the zone-leave path), and
