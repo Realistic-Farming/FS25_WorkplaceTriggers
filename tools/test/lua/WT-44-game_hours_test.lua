@@ -1,6 +1,6 @@
 -- WT-44 wage rules, part 3: game hours are counted as they pass, at the time scale of that
 -- moment (not the scale at pay-out), and Daily pays the full day rate for a normal shift of 8 game
--- hours (decided by sasha-rf on #44, 2026-12-10). Game hours only, never a wall clock.
+-- hours (decided on #44, R-124/R-159). Game hours only, never a wall clock.
 --!load: src/WorkplaceShiftTracker.lua, src/WorkplaceTriggerManager.lua, src/WorkplaceSystem.lua, src/integrations/WTNetworkSyncBridge.lua
 -- The bar goes through the real entries: WorkplaceSystem:update (the per-frame call), the interact
 -- key (WorkplaceSystem:onInteractPressed) and the penalty end. Frames are given in real ms;
@@ -195,8 +195,8 @@ do
   T.eq("c3 a 2 game hour daily shift pays a quarter", (dailyShift(2)), 25)
   T.eq("c4 a 16 game hour daily shift pays two day rates (in proportion)", (dailyShift(16)), 200)
   T.eq("c5 the wage multiplier applies to the day rate", (dailyShift(8, 100, 1.5)), 150)
-  T.eq("c6 a day rate of 800 is the daily limit (100 an hour times 8 game hours)", (dailyShift(8, 800)), 800)
-  T.eq("c6b a day rate of 900 is held to the daily limit of 800", (dailyShift(8, 900)), 800)
+  T.eq("c6 a day rate of 800 is kept (the Daily limit is 800, R-134)", (dailyShift(8, 800)), 800)
+  T.eq("c6b a day rate of 900 is held to the Daily limit of 800", (dailyShift(8, 900)), 800)
   T.eq("c7 a 0 hour daily shift pays 0", (dailyShift(0)), 0)
   T.eq("c8 the normal shift is a named constant of 8 game hours", WorkplaceShiftTracker.NORMAL_SHIFT_HOURS, 8)
 end
