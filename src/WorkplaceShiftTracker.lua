@@ -15,7 +15,7 @@ WorkplaceShiftTracker.PAY_HOURLY = "hourly"   -- wage * in-game hours elapsed
 WorkplaceShiftTracker.PAY_FLAT   = "flat"     -- fixed amount paid at end of shift
 WorkplaceShiftTracker.PAY_DAILY  = "daily"    -- the full day rate for a normal shift of 8 game hours
 
--- Game hours of a shift are COUNTED AS THEY PASS (#44, sasha-rf 2026-12-10): every update adds
+-- Game hours of a shift are COUNTED AS THEY PASS (#44, R-124): every update adds
 --   dtMs * timeScaleNow / 3600000
 -- to the shift, where timeScaleNow is the scale in force during that frame (the engine's
 -- effective time scale: it follows the speed the player sets and the sleep speed), or the fixed
@@ -58,7 +58,7 @@ function WorkplaceShiftTracker.clampWage(wage, schedule)
     return math.floor(n)
 end
 
--- Flat pay rules decided on #44 (sasha-rf, 2026-12-10): a Flat shift pays only after a minimum
+-- Flat pay rules decided on #44 (R-124, readings R-158): a Flat shift pays only after a minimum
 -- shift of 4 game hours, and only once per workplace per game day.
 WorkplaceShiftTracker.FLAT_MIN_SHIFT_HOURS = 4
 
