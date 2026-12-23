@@ -108,6 +108,11 @@
 - [x] One line in `applyState`, with a bar and a battery.
 - [ ] Not part of this change: an active shift is not saved through either path; the ledger block wins over the own file, so an edit made in a session without StateLedger is ignored later.
 
+## A client sees its own shift (2026-12-12)
+- [x] `buildStateArray` appends `shiftCount` and, per farm, `farmId, triggerId, gameHours` after the wage multiplier; `applyStateArray` reads them on a client (`applyShiftList`) and mirrors the local farm's shift.
+- [x] `sendShiftEnd` on a client sets `_endPending`, so a stale snapshot does not restart the shift; a snapshot without the farm's shift clears it.
+- [x] The end request expires after 10 s so a refused request cannot freeze the mirror; a cut-off list is ignored, not read as no shift.
+- [ ] Not part of this change: the penalty message of an abandoned shift is not shown on a client (the clear uses the normal end text); a client that joins in the middle of a shift gets the "shift started" notice once.
 ## Flat paid day in the ledger block (2026-12-12)
 - [x] `buildState` writes `flatPay` (key and day per entry); `applyState` restores it into the shift tracker, skipping malformed entries.
 - [x] `tools/test/lua/WT-E1-flat_paid_day_ledger_test.lua` (24 rows) and `tools/test/mutate_wt_e1_flat_paid_day_ledger.py` (17 mutants).
