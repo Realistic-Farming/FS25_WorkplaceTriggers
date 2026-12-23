@@ -113,3 +113,8 @@
 - [x] `sendShiftEnd` on a client sets `_endPending`, so a stale snapshot does not restart the shift; a snapshot without the farm's shift clears it.
 - [x] The end request expires after 10 s so a refused request cannot freeze the mirror; a cut-off list is ignored, not read as no shift.
 - [ ] Not part of this change: the penalty message of an abandoned shift is not shown on a client (the clear uses the normal end text); a client that joins in the middle of a shift gets the "shift started" notice once.
+## Flat paid day in the ledger block (2026-12-12)
+- [x] `buildState` writes `flatPay` (key and day per entry); `applyState` restores it into the shift tracker, skipping malformed entries.
+- [x] `tools/test/lua/WT-E1-flat_paid_day_ledger_test.lua` (24 rows) and `tools/test/mutate_wt_e1_flat_paid_day_ledger.py` (17 mutants).
+- [~] Owed: an in-game save and reload with StateLedger installed.
+- [ ] Not part of this change: the fixed time multiplier question (a maintainer decision).

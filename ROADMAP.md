@@ -107,3 +107,9 @@
 - [x] The client pays nothing; the server pays when it ends the shift. A snapshot that was already on its way when the client asked to end a shift does not start it again.
 - [x] Bar `WT-T2-shift_state_to_clients_test.lua` (the parent branch fails 16 of 29 rows) and `mutate_wt_t2_shift_sync.py` (24 mutants, all killed).
 - [~] Not proved: a real two-machine multiplayer run. Stacked on #49 (the parent PRs change lines in the same file).
+## 2026-12-12: the Flat paid day survives a save and load when StateLedger carries the state (no issue)
+
+- [x] The StateLedger block now carries the Flat paid days (`flatPay`), and `applyState` restores them. Before, only the own-file loader read them, so with StateLedger a save and load on the same game day opened a second Flat pay.
+- [x] A block saved before this field existed loads with nothing marked paid, no error.
+- [x] Bar `WT-E1-flat_paid_day_ledger_test.lua` (development fails 8 of 24) and `mutate_wt_e1_flat_paid_day_ledger.py` (17 mutants, all killed).
+- [~] Not proved: in game with a real save and StateLedger installed. Stacked on #47 and #49.
