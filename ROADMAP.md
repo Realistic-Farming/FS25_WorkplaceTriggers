@@ -100,3 +100,10 @@
 - [x] `WorkplaceStateLedgerBridge.applyState` now restores `rotY`. `buildState` saved it and the own-file loader restored it, but the ledger path dropped it, so with StateLedger every workplace came back facing 0 after each load.
 - [x] Bar `WT-ledger_restores_rotY_test.lua` (development fails 5 of 10) and `mutate_wt_ledger_rotY.py` (13 mutants, all killed).
 - [~] Not proved: in game. Stacked on #48 (it changes the lines beside this one).
+
+## 2026-12-12: a client sees its own shift (audit WT-T2, no issue)
+
+- [x] The NetworkSync snapshot now lists the running shift of each farm (farm, workplace, game hours counted so far), after the wage multiplier. A client mirrors the shift of its own farm into the slot that the HUD, the interact key and the zone check read, and clears it when the next snapshot has none. Before, a client never learned that its shift had started: no HUD, and the interact key sent a second shift start (refused as already active), so the shift could not be ended with the key.
+- [x] The client pays nothing; the server pays when it ends the shift. A snapshot that was already on its way when the client asked to end a shift does not start it again.
+- [x] Bar `WT-T2-shift_state_to_clients_test.lua` (the parent branch fails 16 of 29 rows) and `mutate_wt_t2_shift_sync.py` (24 mutants, all killed).
+- [~] Not proved: a real two-machine multiplayer run. Stacked on #49 (the parent PRs change lines in the same file).
