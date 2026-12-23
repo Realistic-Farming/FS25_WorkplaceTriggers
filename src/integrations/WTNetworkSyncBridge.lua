@@ -278,7 +278,31 @@ local TRIGGER_ACTIONS = {
 -- over these locals and the `name = function` definitions below fill them in.
 local onShiftStart, onShiftEnd, onCreateTrigger, onUpdateTrigger, onDeleteTrigger, onSetTriggerPurpose
 
-local function onAction(userId, args)
+-- Issue #53: the farm of a shift action is the farm of the SENDER, never a farm the message
+-- names. Before, a client could end another farm's running shift with the penalty flag (that
+-- farm was paid 20 percent) and start shifts for any farm. `ctx` is the NetworkSync request
+-- context of a build with onRequest: its farmId is read on the server from the connection.
+-- Without it the farm comes from the sender's user id, or from the local player when userId is
+-- nil (single player, and the listen host's own call). A sender with no player farm (a
+-- spectator, no farm yet) has no shift to start or end: nil.
+local function senderFarmId(userId, ctx)
+    local farmId
+    if ctx ~= nil then
+        farmId = ctx.farmId
+    elseif userId == nil then
+        local m = g_currentMission
+        if m ~= nil and type(m.getFarmId) == "function" then farmId = m:getFarmId() end
+    elseif g_farmManager ~= nil and type(g_farmManager.getFarmByUserId) == "function" then
+        local farm = g_farmManager:getFarmByUserId(userId)
+        farmId = farm ~= nil and farm.farmId or nil
+    end
+    if type(farmId) ~= "number" or farmId < 1 then return nil end
+    local maxFarm = (FarmManager ~= nil and FarmManager.MAX_FARM_ID) or 8
+    if farmId > maxFarm then return nil end
+    return farmId
+end
+
+local function onAction(userId, args, ctx)
     -- An explicit false means "nothing ran": the synchronous caller (the host's editor)
     -- reports it instead of closing as if the action had worked.
     if type(args) ~= "table" then return false end
@@ -310,9 +334,9 @@ local function onAction(userId, args)
     -- explicit false is a refusal (legacy handlers return nothing).
     local result
     if actionType == "shift_start" then
-        result = onShiftStart(sys, userId, args)
+        result = onShiftStart(sys, userId, args, ctx)
     elseif actionType == "shift_end" then
-        result = onShiftEnd(sys, userId, args)
+        result = onShiftEnd(sys, userId, args, ctx)
     elseif actionType == "create_trigger" then
         result = onCreateTrigger(sys, userId, args)
     elseif actionType == "update_trigger" then
@@ -335,9 +359,15 @@ end
 -- =========================================================
 -- Shift action handlers
 -- =========================================================
-onShiftStart = function(sys, userId, args)
-    local farmId   = args[2] or 1
+onShiftStart = function(sys, userId, args, ctx)
+    -- args[2] is the farm the client says it plays for: read by older servers, ignored here (#53).
+    local farmId   = senderFarmId(userId, ctx)
     local triggerId = tostring(args[3] or "")
+
+    if farmId == nil then
+        wtLog("SHIFT_START refused: the sender has no player farm")
+        return false
+    end
 
     local trigger = sys.triggerManager:getTriggerById(triggerId)
     if trigger == nil then
@@ -383,9 +413,17 @@ onShiftStart = function(sys, userId, args)
     wtLog(string.format("SHIFT_START: farm=%d trigger='%s'", farmId, trigger.workplaceName or "?"))
 end
 
-onShiftEnd = function(sys, userId, args)
-    local farmId    = args[2] or 1
+onShiftEnd = function(sys, userId, args, ctx)
+    -- args[2] is ignored for the same reason as in onShiftStart (#53). The penalty flag is still
+    -- the client's: the server does not track where the player stands, and it can now only
+    -- reduce the sender's own farm's pay.
+    local farmId    = senderFarmId(userId, ctx)
     local isPenalty = args[3] == true
+
+    if farmId == nil then
+        wtLog("SHIFT_END refused: the sender has no player farm")
+        return false
+    end
 
     if not sys.shiftTracker:isShiftActiveForFarm(farmId) then
         wtLog("SHIFT_END: farm " .. tostring(farmId) .. " not active")
@@ -562,6 +600,8 @@ end
 -- =========================================================
 
 function WTNetworkSyncBridge.sendShiftStart(triggerId)
+    -- The farm in the message is read only by an older server; a current server takes the
+    -- sender's own farm (#53). The wire format is unchanged.
     local farmId = (g_currentMission and g_currentMission:getFarmId()) or 1
     return WTNetworkSyncBridge.requestAction({ "shift_start", farmId, tostring(triggerId) })
 end
@@ -687,6 +727,9 @@ function WTNetworkSyncBridge.register()
         ns:registerAction(WTNetworkSyncBridge.ACTION_ID, {
             adminOnly = false,
             onAction  = onAction,
+            -- A NetworkSync build with onRequest gives the handler the sender's farm (#53); an
+            -- older build ignores this field and calls onAction as before.
+            onRequest = function(ctx, args) return onAction(ctx.userId, args, ctx) end,
         })
     end)
 

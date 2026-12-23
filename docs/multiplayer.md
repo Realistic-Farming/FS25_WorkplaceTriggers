@@ -46,7 +46,7 @@ The state snapshot lists the running shift of each farm (`farmId, triggerId, gam
 
 ## Farm ID Routing
 
-When a dedicated-server client sends `TYPE_SHIFT_START` it includes its `farmId` (from `g_currentMission:getFarmId()`). The server stores this in `shiftTracker.activeFarmId` so that payout targets the right farm when the shift ends. In SP/listen-server the host's farm ID is used directly.
+The server takes the farm of a shift action from the sender, never from the message (#53). With a NetworkSync build that gives the handler a request context it is the farm of the connection; with an older build it is the farm the farm manager lists for the sender's user id; for the host's own call (single player, listen host) it is the local player's farm. A sender with no player farm (a spectator) is refused. The client still puts its `farmId` in the message so that an older server can read it; this server ignores it. The farm is kept in the per-farm shift table (and in `shiftTracker.activeFarmId` for the host's own slot), so that payout targets the right farm when the shift ends.
 
 ## Trigger Creation Flow
 
