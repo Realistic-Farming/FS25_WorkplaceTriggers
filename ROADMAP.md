@@ -113,3 +113,11 @@
 - [x] A block saved before this field existed loads with nothing marked paid, no error.
 - [x] Bar `WT-E1-flat_paid_day_ledger_test.lua` (development fails 8 of 24) and `mutate_wt_e1_flat_paid_day_ledger.py` (17 mutants, all killed).
 - [~] Not proved: in game with a real save and StateLedger installed. Stacked on #47 and #49.
+
+## 2026-12-23: shift start and end take the farm from the sender (#53, the farm part)
+
+- [x] `shift_start` and `shift_end` take the farm from the sender, never from the message: the farm of the connection on a NetworkSync build that gives the handler a request context, else the farm the farm manager lists for the sender's user id, and the local player's farm for the host's own call. A sender with no player farm (a spectator) is refused. Before, a client could end another farm's running shift with the penalty flag (that farm was paid 20 percent) and start shifts for any farm; a farm of 0 or none fell back to farm 1.
+- [x] The wire format is unchanged: a client still sends its farm and the penalty flag, so an older server keeps working; this server ignores the farm in the message.
+- [x] Bar `WT-53-shift_farm_from_sender_test.lua` (development fails 19 rows, then stops on the missing request context) and `mutate_wt53_shift_farm_from_sender.py` (14 mutants, all killed).
+- [ ] Not in this change (a decision, #53 second part): the server checking that the player stands in the trigger when a shift starts and while it runs, and deciding the leave penalty itself. The penalty flag is still the client's, so a client can now only lower its own farm's pay.
+- [~] Not proved: in game, multiplayer with a second farm.

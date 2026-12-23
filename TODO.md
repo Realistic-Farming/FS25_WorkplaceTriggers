@@ -118,3 +118,9 @@
 - [x] `tools/test/lua/WT-E1-flat_paid_day_ledger_test.lua` (24 rows) and `tools/test/mutate_wt_e1_flat_paid_day_ledger.py` (17 mutants).
 - [~] Owed: an in-game save and reload with StateLedger installed.
 - [ ] Not part of this change: the fixed time multiplier question (a maintainer decision).
+
+## Shift actions take the farm from the sender (2026-12-23)
+- [x] `senderFarmId(userId, ctx)` in `WTNetworkSyncBridge`: the connection's farm (`ctx.farmId`), else `g_farmManager:getFarmByUserId`, else the local player's farm for a call with no user; refuses farm 0, no farm and a farm out of range. `onShiftStart` and `onShiftEnd` use it and ignore `args[2]`; the action is registered with both `onAction` and `onRequest`.
+- [x] `tools/test/lua/WT-53-shift_farm_from_sender_test.lua` (53 rows) and `tools/test/mutate_wt53_shift_farm_from_sender.py` (14 mutants).
+- [~] Owed: an in-game run with two farms and a second player.
+- [ ] Not part of this change: the server-side distance check and the server-decided leave penalty (#53, second part).
